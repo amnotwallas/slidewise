@@ -8,6 +8,7 @@ Slide along an edge to change the volume or the brightness, double-tap a corner 
 **Draw a zone → Choose an action → Slide**
 
 <p align="center">
+  <a href="https://github.com/amnotwallas/slidewise/actions/workflows/tests.yml"><img src="https://github.com/amnotwallas/slidewise/actions/workflows/tests.yml/badge.svg" alt="Automated tests" /></a>
   <img src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
   <img src="https://img.shields.io/badge/SwiftUI_+_AppKit-native-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="Native SwiftUI and AppKit" />
   <img src="https://img.shields.io/badge/Rust-engine-2F3140?style=flat-square&logo=rust&logoColor=white" alt="Rust engine" />
@@ -29,9 +30,9 @@ Slide along an edge to change the volume or the brightness, double-tap a corner 
 | **What it is** | A native macOS menu bar app with a visual editor for trackpad gestures |
 | **The problem** | macOS does not let you assign your own actions to areas of the trackpad, and offers no public API to read touches outside an app's own windows |
 | **The solution** | A gesture engine in Rust connected to a Swift app, designed so that normal pointer and keyboard use always comes first |
-| **Footprint** | A 2 MB app that used 13 MB of memory in the background, with no third-party dependencies |
+| **Footprint** | A 2 MB app that uses about 13 MB of memory in the background, with no third-party dependencies |
 | **Privacy** | No account, no telemetry and no network access |
-| **Quality** | 83 automated tests, English and Spanish, light and dark appearance |
+| **Quality** | 84 automated tests that run on every change, English and Spanish, light and dark appearance |
 
 ## Engineering highlights
 
@@ -40,6 +41,31 @@ Slide along an edge to change the volume or the brightness, double-tap a corner 
 - **Careful use of undocumented APIs.** Touches come from a private framework, so it was [studied with a prototype](docs/FEASIBILITY.md) first. Its functions are looked up at runtime, its data is validated, and the feature turns itself off if anything does not match.
 - **An editor measured in millimeters.** The trackpad is drawn to scale, with an exact grid, alignment guides, keyboard control, undo and warnings about conflicts with macOS gestures.
 - **A bug worth explaining.** Double taps failed only once the Accessibility permission was given. Slidewise was turning its own event listener off between the two taps, and mistook the notice from macOS for a failure that cancels the gesture. The fix tells both cases apart.
+
+## Metrics
+
+Measured on a MacBook Air (M4). CPU is a share of one core, not of the whole processor.
+
+| | |
+| --- | --- |
+| **App size** | 2 MB, or 1.3 MB to download |
+| **In the background** | About 13 MB of memory and 0.1 % to 0.6 % CPU |
+| **Reading a touch** | 35 µs on average, with a new reading every 8 ms |
+| **With the editor open** | About 70 MB of memory |
+| **Network** | No connections |
+
+The editor was then profiled and improved, using the same simulated input before and after:
+
+| | Before | After |
+| --- | --- | --- |
+| **CPU while moving a zone** | 70 % | 30 % |
+| **Positions drawn per second** | 29 | 58 |
+| **CPU in test mode, one finger** | 25 % | 15 % |
+| **Memory after closing the editor** | 50 to 75 MB | About 13 MB |
+
+Most of the time went to views that did not need to change: moving a zone also listed every open application again. The memory comes back because Slidewise quietly restarts, in about 0.2 seconds, once the editor is closed and nobody is using the Mac.
+
+[How it was measured](docs/TESTING.md#measurements). Battery use has not been measured.
 
 ## Built with
 
@@ -105,9 +131,45 @@ flowchart LR
 
 Read more in [Architecture](docs/ARCHITECTURE.md).
 
+## How it compares
+
+Other apps do more in many ways. This is what their own pages said in December 2026:
+
+| | Slidewise | [BetterTouchTool](https://folivora.ai) | [Edgy](https://github.com/garavitgabriel/edgy) | [Brink](https://zerowing.in/brink) | [Swish](https://highlyopinionated.co/swish/) |
+| --- | --- | --- | --- | --- | --- |
+| **Made for** | Your own zones | Customizing every input | Edges and corners | Edges and corners | Windows |
+| **Where gestures start** | Zones of any size, drawn anywhere | Whole trackpad, edges and corners | 4 edges, in up to 4 parts, and 4 corners | 4 edges and 4 corners | Title bars, Dock and menu bar |
+| **Different per app** | Yes | Yes | Yes | Not mentioned | Not mentioned |
+| **Magic Mouse** | No | Yes | Not mentioned | Yes | Yes |
+| **Price** | Free | From $15, with a trial | Free to build, $5 version announced | Free | Paid, with a trial |
+| **Open source** | MIT | Not mentioned | MIT | Not mentioned | Not mentioned |
+
+**What others have and Slidewise does not**
+
+- BetterTouchTool recognizes five fingers, pinches, rotations, force clicks and drawn shapes, and also customizes keyboards, mice and Stream Decks.
+- Edgy adjusts the brightness of external displays, runs Shortcuts and explains why it ignored a touch.
+- Brink is notarized by Apple, so it opens without warnings, and it updates itself.
+- Swish has a complete set of gestures for windows, displays and spaces.
+
+**Where Slidewise stands out**
+
+- A zone can be anywhere and any size, not only along an edge. It is drawn on a trackpad to scale and adjusted in millimeters.
+- The editor warns when a zone overlaps another or clashes with a macOS gesture.
+- It is free and open source, has no third-party dependencies and never connects to the internet.
+
 ## Try it
 
-There is no download yet. To build it you need an Apple silicon Mac with macOS 14 or later, the Xcode Command Line Tools (Swift 6) and Rust 1.85 or later:
+### Download
+
+1. Get `Slidewise-0.1.0.zip` from [Releases](https://github.com/amnotwallas/slidewise/releases), open it and move Slidewise to Applications. It needs an Apple silicon Mac with macOS 14 or later.
+2. Open it. macOS will block it, because it is not notarized by Apple, which requires a paid account.
+3. If you trust it, go to **System Settings → Privacy & Security** and choose **Open Anyway**.
+
+Each release includes a SHA-256 checksum to confirm that the download is intact. If you would rather not trust a download, build it yourself.
+
+### Build it
+
+You need an Apple silicon Mac with macOS 14 or later, the Xcode Command Line Tools (Swift 6) and Rust 1.85 or later:
 
 ```sh
 scripts/build-app.sh
