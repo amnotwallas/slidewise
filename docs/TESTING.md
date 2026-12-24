@@ -44,7 +44,7 @@ Release build. CPU is the processor time of the process divided by the elapsed t
 
 | Situation | CPU | Memory footprint |
 | --- | --- | --- |
-| Editor open, not in use, 20 s | 0.05 % | 44 MB |
+| Editor open, not in use, 20 s | 0.05 % | 50 MB |
 | In the background, 25 s | 0.12 % | 13 MB |
 | In the background, 20 s | 0.55 % | 13 MB |
 | Synthetic slides at 125 Hz, without performing actions, 25 s | 0.28 % | Not measured |
