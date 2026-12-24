@@ -30,6 +30,21 @@ import Testing
         #expect(!model.isBlocked(.newVerticalSlider))
     }
 
+    /// The sidebar and the controls depend on it to stay still during a drag.
+    @Test func movingAZoneOnlyUpdatesWhatShowsIt() throws {
+        let zone = try #require(model.selectedProfile?.zones.first)
+        nonisolated(unsafe) var updates = 0
+        withObservationTracking {
+            _ = (model.profileList, model.preferences, model.isPaused)
+        } onChange: { updates += 1 }
+        step { model.updateZone(zone.id) { $0.frame.y += 0.1 } }
+        #expect(updates == 0)
+        step { model.setProfile(model.selectedProfileID, enabled: false) }
+        #expect(updates == 1 && model.profileList.first?.isEnabled == false)
+        model.preferences.showsGrid.toggle()
+        #expect(model.preferences == model.configuration.preferences)
+    }
+
     @Test func zonesCanBeAddedDuplicatedAndDeletedWithUndo() throws {
         let original = try #require(model.selectedProfile?.zones)
         step { model.addZone(.newButton) }

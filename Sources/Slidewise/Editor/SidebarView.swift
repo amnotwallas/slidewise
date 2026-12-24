@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SlidewiseCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -9,9 +10,9 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: selection) {
-            ForEach(model.configuration.profiles.filter(\.isGlobal)) { row($0) }
+            ForEach(model.profileList.filter(\.isGlobal)) { row($0) }
             Section("Applications") {
-                ForEach(model.configuration.profiles.filter { !$0.isGlobal }) { row($0) }
+                ForEach(model.profileList.filter { !$0.isGlobal }) { row($0) }
             }
         }
         .safeAreaInset(edge: .bottom) { footer }
@@ -66,7 +67,7 @@ struct SidebarView: View {
             Button(profile.isEnabled ? "Disable" : "Enable") {
                 model.setProfile(profile.id, enabled: !profile.isEnabled)
             }
-            Button("Export…") { export(profile) }
+            Button("Export…") { export(profile.id) }
             if !profile.isGlobal {
                 Divider()
                 Button("Delete", role: .destructive) { model.deleteProfile(profile.id) }
@@ -77,11 +78,7 @@ struct SidebarView: View {
     private var footer: some View {
         HStack {
             Menu {
-                Section("Open Applications") {
-                    ForEach(runningApplications, id: \.bundleIdentifier) { application in
-                        Button(application.localizedName ?? "") { add(application) }
-                    }
-                }
+                Section("Open Applications") { OpenApplications(model: model) }
                 Button("Choose Application…") { chooseApplication() }
             } label: {
                 Label("Add Profile", systemImage: "plus").labelStyle(.iconOnly)
@@ -94,7 +91,7 @@ struct SidebarView: View {
 
             Menu {
                 Button("Import Profile…") { chooseImport() }
-                Button("Export Profile…") { model.selectedProfile.map(export) }
+                Button("Export Profile…") { export(model.selectedProfileID) }
             } label: {
                 Label("Import or Export", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
             }
@@ -108,27 +105,16 @@ struct SidebarView: View {
 
     // MARK: Actions
 
-    private var runningApplications: [NSRunningApplication] {
-        let known = Set(model.configuration.profiles.compactMap(\.bundleIdentifier))
-        return NSWorkspace.shared.runningApplications.filter {
-            $0.activationPolicy == .regular && $0.bundleIdentifier != Bundle.main.bundleIdentifier
-                && $0.bundleIdentifier.map { !known.contains($0) } ?? false
-        }.sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
-    }
-
-    private func add(_ application: NSRunningApplication) {
-        guard let identifier = application.bundleIdentifier else { return }
-        model.addProfile(
-            bundleIdentifier: identifier, name: application.localizedName ?? identifier)
-    }
-
     private func chooseApplication() {
         guard let identifier = ApplicationPanel.choose() else { return }
         model.addProfile(
             bundleIdentifier: identifier, name: InstalledApplication.name(identifier))
     }
 
-    private func export(_ profile: Profile) {
+    private func export(_ id: Profile.ID) {
+        guard let profile = model.configuration.profiles.first(where: { $0.id == id }) else {
+            return
+        }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = "\(profile.displayName).json"
@@ -141,6 +127,40 @@ struct SidebarView: View {
         if panel.runModal() == .OK, let url = panel.url {
             pendingImport = model.readProfile(from: url)
         }
+    }
+}
+
+/// Open applications that have no profile yet. Listing them takes several
+/// milliseconds, so it happens only when one opens or quits.
+private struct OpenApplications: View {
+    let model: AppModel
+    @State private var applications = Self.current()
+
+    var body: some View {
+        let known = Set(model.profileList.compactMap(\.bundleIdentifier))
+        ForEach(applications.filter { !known.contains($0.identifier) }, id: \.identifier) {
+            application in
+            Button(application.name) {
+                model.addProfile(bundleIdentifier: application.identifier, name: application.name)
+            }
+        }
+        .onReceive(changes) { _ in applications = Self.current() }
+    }
+
+    private var changes: some Publisher<Notification, Never> {
+        let center = NSWorkspace.shared.notificationCenter
+        return center.publisher(for: NSWorkspace.didLaunchApplicationNotification)
+            .merge(with: center.publisher(for: NSWorkspace.didTerminateApplicationNotification))
+    }
+
+    private static func current() -> [(identifier: String, name: String)] {
+        NSWorkspace.shared.runningApplications.compactMap { application in
+            guard application.activationPolicy == .regular,
+                let identifier = application.bundleIdentifier,
+                identifier != Bundle.main.bundleIdentifier
+            else { return nil }
+            return (identifier, application.localizedName ?? identifier)
+        }.sorted { $0.name < $1.name }
     }
 }
 

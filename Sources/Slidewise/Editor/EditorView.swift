@@ -21,7 +21,8 @@ struct EditorView: View {
                 .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 24))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .navigationTitle(model.selectedProfile?.displayName ?? "")
+            .navigationTitle(
+                model.profileList.first { $0.id == model.selectedProfileID }?.displayName ?? "")
             .inspector(isPresented: $showsInspector) {
                 InspectorView(model: model)
                     .inspectorColumnWidth(min: 260, ideal: 290, max: 360)
@@ -126,6 +127,18 @@ private struct NoticeBar: View {
     }
 }
 
+/// Kept apart because contacts change with every movement of a finger.
+private struct FingerCount: View {
+    let model: AppModel
+
+    var body: some View {
+        Text("Fingers: \(model.contacts.count)")
+            .monospacedDigit()
+            .contentTransition(.numericText())
+            .foregroundStyle(.secondary)
+    }
+}
+
 /// Floating controls of the canvas, and what was recognized while testing.
 private struct CanvasBar: View {
     @Bindable var model: AppModel
@@ -133,10 +146,7 @@ private struct CanvasBar: View {
     var body: some View {
         HStack(spacing: 10) {
             if model.isTesting {
-                Text("Fingers: \(model.contacts.count)")
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                    .foregroundStyle(.secondary)
+                FingerCount(model: model)
                 Divider().frame(height: 16)
                 HStack(spacing: 6) {
                     if model.lastRecognized != nil {

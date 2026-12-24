@@ -6,7 +6,7 @@ struct InspectorView: View {
 
     var body: some View {
         if let zone = model.selectedZone {
-            ZoneInspector(model: model, zone: zone).id(zone.id)
+            ZoneInspector(model: model, zone: zone.withoutFrame).id(zone.id)
         } else {
             ProfileInspector(model: model)
         }
@@ -42,8 +42,19 @@ private struct ProfileInspector: View {
     }
 }
 
+extension Zone {
+    /// All that changes during a drag is the frame. Without it, the form is
+    /// laid out again only when something else changes.
+    fileprivate var withoutFrame: Zone {
+        var zone = self
+        zone.frame = ZoneFrame(x: 0, y: 0, width: 0, height: 0)
+        return zone
+    }
+}
+
 private struct ZoneInspector: View {
     let model: AppModel
+    /// Its frame is empty. `LengthField` reads the real one.
     let zone: Zone
 
     private func bind<Value>(
@@ -82,12 +93,16 @@ private struct ZoneInspector: View {
                     }
                 }
             }
-            issues
+            ZoneWarnings(model: model, id: zone.id)
             Section("Position and Size") {
-                lengthField("Left", \.x, of: model.trackpadSize.width)
-                lengthField("Top", \.y, of: model.trackpadSize.height)
-                lengthField("Width", \.width, of: model.trackpadSize.width)
-                lengthField("Height", \.height, of: model.trackpadSize.height)
+                LengthField(
+                    model: model, title: "Left", path: \.x, total: model.trackpadSize.width)
+                LengthField(
+                    model: model, title: "Top", path: \.y, total: model.trackpadSize.height)
+                LengthField(
+                    model: model, title: "Width", path: \.width, total: model.trackpadSize.width)
+                LengthField(
+                    model: model, title: "Height", path: \.height, total: model.trackpadSize.height)
                 alignment
             }
             Section("Zone") {
@@ -105,23 +120,6 @@ private struct ZoneInspector: View {
             }
         }
         .formStyle(.grouped)
-    }
-
-    @ViewBuilder private var issues: some View {
-        let issues = model.issues.filter { $0.involves(zone.id) }
-        if !issues.isEmpty {
-            Section("Warnings") {
-                ForEach(issues, id: \.self) { issue in
-                    Label {
-                        Text(issue.message(for: zone.id, in: model.selectedProfile?.zones ?? []))
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .symbolRenderingMode(.multicolor)
-                    }
-                    .font(.callout)
-                }
-            }
-        }
     }
 
     private var gestureSection: some View {
@@ -213,38 +211,6 @@ private struct ZoneInspector: View {
         }
     }
 
-    /// A distance on the real trackpad. The stepper goes to whole millimeters.
-    private func lengthField(
-        _ title: LocalizedStringKey, _ path: WritableKeyPath<ZoneFrame, Double>, of total: Double
-    ) -> some View {
-        let value = Binding(
-            get: { (zone.frame[keyPath: path] * total * 10).rounded() / 10 },
-            set: { value in
-                setFrame {
-                    $0[keyPath: path] = value / total
-                    // Growing stops at the edge instead of moving the zone.
-                    $0.width = min($0.width, path == \.width ? 1 - $0.x : 1)
-                    $0.height = min($0.height, path == \.height ? 1 - $0.y : 1)
-                }
-            })
-        return LabeledContent(title) {
-            HStack(spacing: 4) {
-                TextField(title, value: value, format: .number.precision(.fractionLength(0...1)))
-                    .labelsHidden()
-                    .multilineTextAlignment(.trailing)
-                    .monospacedDigit()
-                    .frame(width: 56)
-                Text(verbatim: "mm").foregroundStyle(.secondary)
-                Stepper(title) {
-                    value.wrappedValue = (value.wrappedValue + 0.01).rounded(.down) + 1
-                } onDecrement: {
-                    value.wrappedValue = max((value.wrappedValue - 0.01).rounded(.up) - 1, 0)
-                }
-                .labelsHidden()
-            }
-        }
-    }
-
     private var alignment: some View {
         LabeledContent("Align") {
             HStack(spacing: 2) {
@@ -278,6 +244,82 @@ private struct ZoneInspector: View {
             change(&$0.frame)
             $0.frame = $0.frame.clamped
         }
+    }
+}
+
+private struct ZoneWarnings: View {
+    let model: AppModel
+    let id: Zone.ID
+
+    var body: some View {
+        let issues = model.issues.filter { $0.involves(id) }
+        if !issues.isEmpty {
+            Section("Warnings") {
+                ForEach(issues, id: \.self) { issue in
+                    Label {
+                        Text(issue.message(for: id, in: model.selectedProfile?.zones ?? []))
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .symbolRenderingMode(.multicolor)
+                    }
+                    .font(.callout)
+                }
+            }
+        }
+    }
+}
+
+/// A distance on the real trackpad. The stepper goes to whole millimeters.
+private struct LengthField: View {
+    let model: AppModel
+    let title: LocalizedStringKey
+    let path: WritableKeyPath<ZoneFrame, Double>
+    let total: Double
+
+    var body: some View {
+        LabeledContent(title) {
+            HStack(spacing: 4) {
+                // An overlay cannot change the layout, so a new number does not
+                // make the whole form measure itself again.
+                Text(verbatim: "0").hidden().frame(width: 56)
+                    .overlay { LengthText(title: title, value: value) }
+                Text(verbatim: "mm").foregroundStyle(.secondary)
+                Stepper(title) {
+                    value.wrappedValue = (value.wrappedValue + 0.01).rounded(.down) + 1
+                } onDecrement: {
+                    value.wrappedValue = max((value.wrappedValue - 0.01).rounded(.up) - 1, 0)
+                }
+                .labelsHidden()
+            }
+        }
+    }
+
+    private var value: Binding<Double> {
+        Binding(
+            get: { ((model.selectedZone?.frame[keyPath: path] ?? 0) * total * 10).rounded() / 10 },
+            set: { value in
+                guard let id = model.selectedZoneID else { return }
+                model.updateZone(id, key: "frame") {
+                    $0.frame[keyPath: path] = value / total
+                    // Growing stops at the edge instead of moving the zone.
+                    $0.frame.width = min($0.frame.width, path == \.width ? 1 - $0.frame.x : 1)
+                    $0.frame.height = min($0.frame.height, path == \.height ? 1 - $0.frame.y : 1)
+                    $0.frame = $0.frame.clamped
+                }
+            })
+    }
+}
+
+/// Kept apart so that only it is updated when the number changes.
+private struct LengthText: View {
+    let title: LocalizedStringKey
+    @Binding var value: Double
+
+    var body: some View {
+        TextField(title, value: $value, format: .number.precision(.fractionLength(0...1)))
+            .labelsHidden()
+            .multilineTextAlignment(.trailing)
+            .monospacedDigit()
     }
 }
 

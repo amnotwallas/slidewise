@@ -12,7 +12,11 @@ final class AppModel {
 
     // MARK: State
 
-    private(set) var configuration: Configuration
+    private(set) var configuration: Configuration { didSet { configurationWasSet() } }
+    /// The profiles without their zones. Changes less often than the
+    /// configuration, so its views stay still while a zone is dragged.
+    private(set) var profileList: [Profile] = []
+    private var currentPreferences = Preferences()
     private(set) var isFirstLaunch = false
     private(set) var hasAccessibility = AXIsProcessTrusted()
     private(set) var trackpadStatus = TrackpadStatus.stopped
@@ -56,6 +60,9 @@ final class AppModel {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var lastEdit: (key: String, time: Date)?
     @ObservationIgnored private var highlightTask: Task<Void, Never>?
+    @ObservationIgnored private var lastContactUpdate: TimeInterval = 0
+    @ObservationIgnored private var knownIssues:
+        (zones: [Zone], native: NativeGestures, size: TrackpadSize, issues: [ZoneIssue])?
 
     init(store: ConfigurationStore = .standard) {
         self.store = store
@@ -66,6 +73,7 @@ final class AppModel {
             }
         configuration = loaded
         selectedProfileID = loaded.profiles[0].id
+        configurationWasSet()
         if case .firstLaunch = result { isFirstLaunch = true }
         if case .recovered(_, let backup) = result {
             let name = backup?.lastPathComponent ?? store.fileURL.lastPathComponent
@@ -75,6 +83,18 @@ final class AppModel {
                     localized:
                         "Slidewise started with the default gestures. The previous file was kept as “\(name)”."
                 ))
+        }
+    }
+
+    private func configurationWasSet() {
+        let list = configuration.profiles.map { profile in
+            var profile = profile
+            profile.zones = []
+            return profile
+        }
+        if list != profileList { profileList = list }
+        if configuration.preferences != currentPreferences {
+            currentPreferences = configuration.preferences
         }
     }
 
@@ -127,7 +147,7 @@ final class AppModel {
     // MARK: Status
 
     var isPaused: Bool {
-        get { configuration.preferences.isPaused }
+        get { preferences.isPaused }
         set {
             configuration.preferences.isPaused = newValue
             configurationChanged()
@@ -262,7 +282,14 @@ final class AppModel {
 
     private func display(_ snapshot: TouchSnapshot) {
         guard isTesting else { return }
-        if let contacts = snapshot.contacts { self.contacts = contacts }
+        if let contacts = snapshot.contacts {
+            // Contacts arrive faster than the screen can show them.
+            let now = ProcessInfo.processInfo.systemUptime
+            if now - lastContactUpdate >= 1 / 60 || contacts.map(\.id) != self.contacts.map(\.id) {
+                lastContactUpdate = now
+                self.contacts = contacts
+            }
+        }
         for event in snapshot.events {
             highlightTask?.cancel()
             switch event {
@@ -300,8 +327,13 @@ final class AppModel {
     var selectedZone: Zone? { selectedProfile?.zones.first { $0.id == selectedZoneID } }
 
     var issues: [ZoneIssue] {
-        ZoneIssue.find(
-            in: selectedProfile?.zones ?? [], native: nativeGestures, size: trackpadSize)
+        let (zones, native, size) = (selectedProfile?.zones ?? [], nativeGestures, trackpadSize)
+        if let known = knownIssues, known.zones == zones, known.native == native, known.size == size {
+            return known.issues
+        }
+        let issues = ZoneIssue.find(in: zones, native: native, size: size)
+        knownIssues = (zones, native, size, issues)
+        return issues
     }
 
     /// Whether an enabled zone does nothing until the permission is given.
@@ -310,7 +342,7 @@ final class AppModel {
     }
 
     var preferences: Preferences {
-        get { configuration.preferences }
+        get { currentPreferences }
         set {
             configuration.preferences = newValue
             configurationChanged()
