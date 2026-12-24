@@ -1,4 +1,4 @@
-use padkeys_engine::{Gesture, IssueKind, Rect, Surface, Zone, native, validate};
+use slidewise_engine::{Gesture, IssueKind, Rect, Surface, Zone, native, validate};
 
 const SURFACE: Surface = Surface { width_mm: 121.94, height_mm: 74.08 };
 const ALL: u32 = u32::MAX;

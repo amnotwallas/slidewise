@@ -1,6 +1,6 @@
-# PadKeys
+# Slidewise
 
-PadKeys adds configurable zones to the Mac trackpad. Slide along an edge to change the brightness or the volume, or place virtual buttons that press shortcuts, open applications and arrange windows. It complements the gestures of macOS and never changes system preferences.
+Slidewise adds configurable zones to the Mac trackpad. Slide along an edge to change the brightness or the volume, or place virtual buttons that press shortcuts, open applications and arrange windows. It complements the gestures of macOS and never changes system preferences.
 
 > **Status: early development.** Read [what has been verified](docs/TESTING.md) before relying on it.
 
@@ -26,7 +26,7 @@ The default profile uses the left edge for brightness, the right edge for volume
 
 ```sh
 scripts/build-app.sh
-open dist/PadKeys.app
+open dist/Slidewise.app
 ```
 
 Run the tests with:
@@ -39,9 +39,9 @@ scripts/extract-strings.sh | scripts/strings.py check
 
 ### Accessibility permission
 
-Volume, brightness and opening applications work without any permission, but only with it does macOS show its own volume and brightness notice; until then PadKeys shows a small indicator. Shortcuts, clicks, media keys, windows and holding the pointer still during a slide need **System Settings › Privacy & Security › Accessibility**.
+Volume, brightness and opening applications work without any permission, but only with it does macOS show its own volume and brightness notice; until then Slidewise shows a small indicator. Shortcuts, clicks, media keys, windows and holding the pointer still during a slide need **System Settings › Privacy & Security › Accessibility**.
 
-Local builds have an ad hoc signature, so macOS treats each build as a different application. After rebuilding, remove PadKeys from that list and add it again. To avoid this, sign with your own certificate:
+Local builds have an ad hoc signature, so macOS treats each build as a different application. After rebuilding, remove Slidewise from that list and add it again. To avoid this, sign with your own certificate:
 
 ```sh
 SIGN_IDENTITY="Apple Development: …" scripts/build-app.sh
@@ -58,10 +58,10 @@ event tap ◀─ pointer and buttons ──┘    └─ recognized gestures ─
 | Path | Contents |
 | --- | --- |
 | `engine/` | Gesture recognition, zone resolution and conflict checks in Rust, without dependencies |
-| `Sources/CPadKeysEngine` | The C interface between Swift and Rust |
+| `Sources/CSlidewiseEngine` | The C interface between Swift and Rust |
 | `Sources/CMultitouch` | Data layouts of the private framework |
-| `Sources/PadKeysCore` | Configuration, versioned JSON files and alignment |
-| `Sources/PadKeys` | The application: input, actions and editor |
+| `Sources/SlidewiseCore` | Configuration, versioned JSON files and alignment |
+| `Sources/Slidewise` | The application: input, actions and editor |
 | `Resources/Icon` | Drawings of the app icon, packed by `scripts/make-icon.swift` |
 | `prototypes/contact-probe` | The program used to check the feasibility of contact capture |
 
@@ -78,11 +78,11 @@ Input always wins over features:
 
 ### Private APIs
 
-macOS has no public API for trackpad contacts outside of an application's own windows. PadKeys uses `MultitouchSupport`, and `DisplayServices` for brightness. Both are private: a macOS update can break them, and they rule out the Mac App Store. See [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
+macOS has no public API for trackpad contacts outside of an application's own windows. Slidewise uses `MultitouchSupport`, and `DisplayServices` for brightness. Both are private: a macOS update can break them, and they rule out the Mac App Store. See [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
 
 ## Configuration
 
-The configuration is stored in `~/Library/Application Support/PadKeys/configuration.json`. Coordinates go from 0 to 1 with the origin at the top left, so profiles do not depend on the size of the trackpad. A file that is damaged or comes from a newer version is kept as a backup and never overwritten silently.
+The configuration is stored in `~/Library/Application Support/Slidewise/configuration.json`. Coordinates go from 0 to 1 with the origin at the top left, so profiles do not depend on the size of the trackpad. A file that is damaged or comes from a newer version is kept as a backup and never overwritten silently.
 
 ## Adding a language
 
@@ -97,7 +97,7 @@ Add the translations to `Resources/Localizable.xcstrings`, with Xcode or a text 
 
 ## Credits
 
-PadKeys has no third-party dependencies and includes no third-party code. These projects were studied as references for the concept and the interface: [Brink](https://zerowing.in/brink/), [Subsurface](https://github.com/mrkai77/Subsurface), [Loop](https://github.com/mrkai77/Loop) and [BetterTouchTool](https://folivora.ai). The layout of contact data builds on what the macOS community has documented about `MultitouchSupport` over the years.
+Slidewise has no third-party dependencies and includes no third-party code. These projects were studied as references for the concept and the interface: [Brink](https://zerowing.in/brink/), [Subsurface](https://github.com/mrkai77/Subsurface), [Loop](https://github.com/mrkai77/Loop) and [BetterTouchTool](https://folivora.ai). The layout of contact data builds on what the macOS community has documented about `MultitouchSupport` over the years.
 
 ## License
 

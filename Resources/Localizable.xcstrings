@@ -1,12 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "About PadKeys" : {
+    "About Slidewise" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Acerca de PadKeys"
+            "value" : "Acerca de Slidewise"
           }
         }
       }
@@ -591,12 +591,12 @@
         }
       }
     },
-    "Hide PadKeys" : {
+    "Hide Slidewise" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ocultar PadKeys"
+            "value" : "Ocultar Slidewise"
           }
         }
       }
@@ -691,12 +691,12 @@
         }
       }
     },
-    "It was created with a newer version of PadKeys." : {
+    "It was created with a newer version of Slidewise." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se creó con una versión más reciente de PadKeys."
+            "value" : "Se creó con una versión más reciente de Slidewise."
           }
         }
       }
@@ -971,36 +971,6 @@
         }
       }
     },
-    "PadKeys" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PadKeys"
-          }
-        }
-      }
-    },
-    "PadKeys started with the default gestures. The previous file was kept as “%@”." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PadKeys inició con los gestos predeterminados. El archivo anterior se conservó como “%@”."
-          }
-        }
-      }
-    },
-    "PadKeys, paused" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PadKeys, en pausa"
-          }
-        }
-      }
-    },
     "Paste" : {
       "localizations" : {
         "es" : {
@@ -1081,12 +1051,12 @@
         }
       }
     },
-    "Quit PadKeys" : {
+    "Quit Slidewise" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salir de PadKeys"
+            "value" : "Salir de Slidewise"
           }
         }
       }
@@ -1291,6 +1261,36 @@
         }
       }
     },
+    "Slidewise" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slidewise"
+          }
+        }
+      }
+    },
+    "Slidewise started with the default gestures. The previous file was kept as “%@”." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slidewise inició con los gestos predeterminados. El archivo anterior se conservó como “%@”."
+          }
+        }
+      }
+    },
+    "Slidewise, paused" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slidewise, en pausa"
+          }
+        }
+      }
+    },
     "Sound and Display" : {
       "localizations" : {
         "es" : {
@@ -1381,12 +1381,12 @@
         }
       }
     },
-    "The file is not a PadKeys profile." : {
+    "The file is not a Slidewise profile." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El archivo no es un perfil de PadKeys."
+            "value" : "El archivo no es un perfil de Slidewise."
           }
         }
       }

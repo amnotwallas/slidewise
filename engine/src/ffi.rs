@@ -1,4 +1,4 @@
-//! C interface. Mirrors `Sources/CPadKeysEngine/include/padkeys_engine.h`.
+//! C interface. Mirrors `Sources/CSlidewiseEngine/include/slidewise_engine.h`.
 //!
 //! Every entry point contains panics. After one, the engine is marked as failed
 //! and answers "let everything through" until it is recreated.
@@ -15,7 +15,7 @@ pub const MAX_EVENTS: usize = 4;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct PKZone {
+pub struct SWZone {
     pub id: u32,
     pub x: f32,
     pub y: f32,
@@ -29,7 +29,7 @@ pub struct PKZone {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct PKContact {
+pub struct SWContact {
     pub id: i32,
     pub x: f32,
     pub y: f32,
@@ -38,7 +38,7 @@ pub struct PKContact {
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub struct PKEvent {
+pub struct SWEvent {
     /// 0 slide began, 1 slide stepped, 2 slide ended, 3 triggered.
     pub kind: u8,
     pub zone: u32,
@@ -47,42 +47,42 @@ pub struct PKEvent {
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub struct PKOutput {
-    pub events: [PKEvent; MAX_EVENTS],
+pub struct SWOutput {
+    pub events: [SWEvent; MAX_EVENTS],
     pub event_count: u32,
     pub armed: bool,
     pub capturing: bool,
     pub failed: bool,
-    /// Zero when no call to `pk_engine_tick` is needed.
+    /// Zero when no call to `sw_engine_tick` is needed.
     pub deadline: f64,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub struct PKButtonResult {
+pub struct SWButtonResult {
     /// 0 pass, 1 swallow, 2 trigger.
     pub decision: u8,
     pub zone: u32,
-    pub output: PKOutput,
+    pub output: SWOutput,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct PKIssue {
+pub struct SWIssue {
     pub kind: u8,
     pub zone: u32,
     pub other: u32,
     pub has_other: bool,
 }
 
-pub struct PKEngine {
+pub struct SWEngine {
     recognizer: Recognizer,
     failed: bool,
 }
 
-impl From<Output> for PKOutput {
+impl From<Output> for SWOutput {
     fn from(output: Output) -> Self {
-        let mut raw = PKOutput {
+        let mut raw = SWOutput {
             armed: output.armed,
             capturing: output.capturing,
             deadline: output.deadline.unwrap_or(0.0),
@@ -90,10 +90,10 @@ impl From<Output> for PKOutput {
         };
         for (slot, event) in raw.events.iter_mut().zip(&output.events) {
             *slot = match *event {
-                Event::SlideBegan { zone } => PKEvent { kind: 0, zone, steps: 0 },
-                Event::SlideStepped { zone, steps } => PKEvent { kind: 1, zone, steps },
-                Event::SlideEnded { zone } => PKEvent { kind: 2, zone, steps: 0 },
-                Event::Triggered { zone } => PKEvent { kind: 3, zone, steps: 0 },
+                Event::SlideBegan { zone } => SWEvent { kind: 0, zone, steps: 0 },
+                Event::SlideStepped { zone, steps } => SWEvent { kind: 1, zone, steps },
+                Event::SlideEnded { zone } => SWEvent { kind: 2, zone, steps: 0 },
+                Event::Triggered { zone } => SWEvent { kind: 3, zone, steps: 0 },
             };
         }
         raw.event_count = output.events.len().min(MAX_EVENTS) as u32;
@@ -104,9 +104,9 @@ impl From<Output> for PKOutput {
 /// Runs `body` unless the engine is missing or has failed before.
 ///
 /// # Safety
-/// `engine` must be null or a live pointer from `pk_engine_new`.
+/// `engine` must be null or a live pointer from `sw_engine_new`.
 unsafe fn guarded<T: Default>(
-    engine: *mut PKEngine,
+    engine: *mut SWEngine,
     body: impl FnOnce(&mut Recognizer) -> T,
 ) -> Option<T> {
     let engine = unsafe { engine.as_mut() }?;
@@ -122,8 +122,8 @@ unsafe fn guarded<T: Default>(
     }
 }
 
-fn failed_output() -> PKOutput {
-    PKOutput {
+fn failed_output() -> SWOutput {
+    SWOutput {
         failed: true,
         ..Default::default()
     }
@@ -139,7 +139,7 @@ unsafe fn view<'a, T>(items: *const T, count: usize) -> &'a [T] {
     }
 }
 
-fn convert_zones(raw: &[PKZone]) -> Vec<Zone> {
+fn convert_zones(raw: &[SWZone]) -> Vec<Zone> {
     raw.iter()
         .filter_map(|z| {
             Some(Zone {
@@ -155,17 +155,17 @@ fn convert_zones(raw: &[PKZone]) -> Vec<Zone> {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn pk_engine_new(width_mm: f32, height_mm: f32) -> *mut PKEngine {
-    Box::into_raw(Box::new(PKEngine {
+pub extern "C" fn sw_engine_new(width_mm: f32, height_mm: f32) -> *mut SWEngine {
+    Box::into_raw(Box::new(SWEngine {
         recognizer: Recognizer::new(Surface { width_mm, height_mm }),
         failed: false,
     }))
 }
 
 /// # Safety
-/// `engine` must be null or a pointer from `pk_engine_new` not freed before.
+/// `engine` must be null or a pointer from `sw_engine_new` not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pk_engine_free(engine: *mut PKEngine) {
+pub unsafe extern "C" fn sw_engine_free(engine: *mut SWEngine) {
     if !engine.is_null() {
         drop(unsafe { Box::from_raw(engine) });
     }
@@ -174,11 +174,11 @@ pub unsafe extern "C" fn pk_engine_free(engine: *mut PKEngine) {
 /// # Safety
 /// `engine` must be live and `zones` must point to `count` values.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pk_engine_set_zones(
-    engine: *mut PKEngine,
-    zones: *const PKZone,
+pub unsafe extern "C" fn sw_engine_set_zones(
+    engine: *mut SWEngine,
+    zones: *const SWZone,
     count: usize,
-) -> PKOutput {
+) -> SWOutput {
     let zones = unsafe { view(zones, count) };
     unsafe { guarded(engine, |r| r.set_zones(convert_zones(zones)).into()) }
         .unwrap_or_else(failed_output)
@@ -187,14 +187,14 @@ pub unsafe extern "C" fn pk_engine_set_zones(
 /// # Safety
 /// `engine` must be live and `contacts` must point to `count` values.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pk_engine_frame(
-    engine: *mut PKEngine,
+pub unsafe extern "C" fn sw_engine_frame(
+    engine: *mut SWEngine,
     time: f64,
-    contacts: *const PKContact,
+    contacts: *const SWContact,
     count: usize,
     modifiers: u32,
     suppressed: bool,
-) -> PKOutput {
+) -> SWOutput {
     let raw = unsafe { view(contacts, count) };
     let body = |r: &mut Recognizer| {
         let contacts: Vec<Contact> = raw
@@ -213,25 +213,25 @@ pub unsafe extern "C" fn pk_engine_frame(
 /// # Safety
 /// `engine` must be null or live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pk_engine_tick(engine: *mut PKEngine, time: f64) -> PKOutput {
+pub unsafe extern "C" fn sw_engine_tick(engine: *mut SWEngine, time: f64) -> SWOutput {
     unsafe { guarded(engine, |r| r.tick(time).into()) }.unwrap_or_else(failed_output)
 }
 
 /// # Safety
 /// `engine` must be null or live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pk_engine_reset(engine: *mut PKEngine) -> PKOutput {
+pub unsafe extern "C" fn sw_engine_reset(engine: *mut SWEngine) -> SWOutput {
     unsafe { guarded(engine, |r| r.reset().into()) }.unwrap_or_else(failed_output)
 }
 
 /// # Safety
 /// `engine` must be null or live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pk_engine_button_down(
-    engine: *mut PKEngine,
+pub unsafe extern "C" fn sw_engine_button_down(
+    engine: *mut SWEngine,
     time: f64,
     modifiers: u32,
-) -> PKButtonResult {
+) -> SWButtonResult {
     let body = |r: &mut Recognizer| {
         let (decision, output) = r.button_down(time, modifiers);
         let (decision, zone) = match decision {
@@ -239,9 +239,9 @@ pub unsafe extern "C" fn pk_engine_button_down(
             ButtonDecision::Swallow => (1, 0),
             ButtonDecision::Trigger { zone } => (2, zone),
         };
-        PKButtonResult { decision, zone, output: output.into() }
+        SWButtonResult { decision, zone, output: output.into() }
     };
-    unsafe { guarded(engine, body) }.unwrap_or_else(|| PKButtonResult {
+    unsafe { guarded(engine, body) }.unwrap_or_else(|| SWButtonResult {
         output: failed_output(),
         ..Default::default()
     })
@@ -252,13 +252,13 @@ pub unsafe extern "C" fn pk_engine_button_down(
 /// # Safety
 /// `zones` must point to `count` values and `issues` to `capacity` slots.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn pk_validate(
-    zones: *const PKZone,
+pub unsafe extern "C" fn sw_validate(
+    zones: *const SWZone,
     count: usize,
     native_gestures: u32,
     width_mm: f32,
     height_mm: f32,
-    issues: *mut PKIssue,
+    issues: *mut SWIssue,
     capacity: usize,
 ) -> usize {
     let raw = unsafe { view(zones, count) };
@@ -271,7 +271,7 @@ pub unsafe extern "C" fn pk_validate(
     }
     let written = found.len().min(capacity);
     for (index, issue) in found.iter().take(written).enumerate() {
-        let raw = PKIssue {
+        let raw = SWIssue {
             kind: issue.kind as u8,
             zone: issue.zone,
             other: issue.other.unwrap_or(0),
@@ -288,29 +288,29 @@ mod tests {
 
     #[test]
     fn a_panic_is_contained_and_leaves_the_engine_passive() {
-        let engine = pk_engine_new(120.0, 74.0);
+        let engine = sw_engine_new(120.0, 74.0);
         let result = unsafe { guarded::<()>(engine, |_| panic!("expected by this test")) };
         assert!(result.is_none());
 
-        let contact = PKContact { id: 1, x: 0.01, y: 0.5, size_mm: 8.0 };
-        let output = unsafe { pk_engine_frame(engine, 1.0, &contact, 1, 0, false) };
+        let contact = SWContact { id: 1, x: 0.01, y: 0.5, size_mm: 8.0 };
+        let output = unsafe { sw_engine_frame(engine, 1.0, &contact, 1, 0, false) };
         assert!(output.failed);
         assert!(!output.armed && !output.capturing);
         assert_eq!(output.event_count, 0);
-        let button = unsafe { pk_engine_button_down(engine, 1.0, 0) };
+        let button = unsafe { sw_engine_button_down(engine, 1.0, 0) };
         assert_eq!(button.decision, 0);
-        unsafe { pk_engine_free(engine) };
+        unsafe { sw_engine_free(engine) };
     }
 
     #[test]
     fn null_arguments_are_safe() {
         unsafe {
             let null = std::ptr::null_mut();
-            assert!(pk_engine_frame(null, 1.0, std::ptr::null(), 3, 0, false).failed);
-            assert!(pk_engine_tick(null, 1.0).failed);
-            pk_engine_free(null);
+            assert!(sw_engine_frame(null, 1.0, std::ptr::null(), 3, 0, false).failed);
+            assert!(sw_engine_tick(null, 1.0).failed);
+            sw_engine_free(null);
             assert_eq!(
-                pk_validate(std::ptr::null(), 0, 0, 120.0, 74.0, std::ptr::null_mut(), 0),
+                sw_validate(std::ptr::null(), 0, 0, 120.0, 74.0, std::ptr::null_mut(), 0),
                 0
             );
         }
@@ -318,7 +318,7 @@ mod tests {
 
     #[test]
     fn unknown_gestures_are_dropped() {
-        let raw = PKZone {
+        let raw = SWZone {
             id: 1, x: 0.0, y: 0.0, width: 1.0, height: 1.0,
             step: 0.1, modifiers: 0, gesture: 200, fingers: 1,
         };

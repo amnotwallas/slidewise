@@ -1,6 +1,6 @@
 //! Synthetic contact sequences at the 125 Hz rate measured on real hardware.
 
-use padkeys_engine::{
+use slidewise_engine::{
     ButtonDecision, Contact, Event, Gesture, Output, Point, Recognizer, Rect, Surface, Zone,
 };
 
@@ -609,7 +609,7 @@ fn random_sequences_keep_the_invariants() {
                     s.drag(dx / 100.0, dy / 100.0, 1)
                 }
             }
-            assert!(s.last.events.len() <= padkeys_engine::ffi::MAX_EVENTS);
+            assert!(s.last.events.len() <= slidewise_engine::ffi::MAX_EVENTS);
         }
         s.fingers.clear();
         s.send();

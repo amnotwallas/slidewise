@@ -1,14 +1,14 @@
 [package]
-name = "padkeys-engine"
+name = "slidewise-engine"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
-description = "Zone-based trackpad gesture recognition for PadKeys"
+description = "Zone-based trackpad gesture recognition for Slidewise"
 publish = false
 
 [lib]
-name = "padkeys_engine"
+name = "slidewise_engine"
 crate-type = ["staticlib", "rlib"]
 
 [profile.release]
