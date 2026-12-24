@@ -16,6 +16,11 @@ public struct ZoneFrame: Codable, Hashable, Sendable {
     public var maxX: Double { x + width }
     public var maxY: Double { y + height }
 
+    /// Whether both sides reach the smallest size that can be used.
+    public var isLargeEnough: Bool {
+        min(width, height) >= Self.minimumSize - 1e-9
+    }
+
     /// The closest frame that fits inside the trackpad.
     public var clamped: ZoneFrame {
         let width = min(max(width, Self.minimumSize), 1)

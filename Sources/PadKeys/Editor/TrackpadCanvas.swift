@@ -7,13 +7,15 @@ struct TrackpadCanvas: View {
     @State private var guides = Snapping.Guides()
     /// The frame a drag started from.
     @State private var dragOrigin: ZoneFrame?
+    @State private var isResizing = false
+    /// A zone being drawn on the empty surface.
+    @State private var draft: ZoneFrame?
+    @State private var pointer = PointerPosition()
     @FocusState private var isFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     /// Snapping distance in points, regardless of the window size.
     private static let snapDistance = 6.0
-    /// Spacing of the grid in millimeters of the real trackpad.
-    static let gridSpacing = 5.0
     private static let coordinates = "trackpad"
 
     var body: some View {
@@ -21,26 +23,39 @@ struct TrackpadCanvas: View {
             let size = geometry.size
             let warned = Set(model.issues.flatMap { [$0.zone, $0.other].compactMap { $0 } })
             ZStack(alignment: .topLeading) {
-                surface
+                surface(in: size)
                 if model.preferences.showsGrid, !model.isTesting {
-                    MillimeterGrid(trackpad: model.trackpadSize, spacing: Self.gridSpacing)
-                        .clipShape(TrackpadShape())
-                        .transition(.opacity)
-                    Rulers(trackpad: model.trackpadSize, selection: model.selectedZone?.frame)
-                        .transition(.opacity)
+                    MillimeterGrid(
+                        trackpad: model.trackpadSize, spacing: model.preferences.gridSpacing
+                    )
+                    .clipShape(TrackpadShape())
+                    .transition(.opacity)
+                    Rulers(
+                        trackpad: model.trackpadSize, selection: draft ?? model.selectedZone?.frame
+                    )
+                    .transition(.opacity)
+                    PointerMarks(pointer: pointer)
                 }
                 ForEach(model.selectedProfile?.zones ?? []) { zone in
                     zoneView(zone, hasIssue: warned.contains(zone.id), in: size)
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
+                if let draft { draftView(draft, in: size) }
                 GuideLines(guides: guides)
                 if let zone = model.selectedZone, !model.isTesting {
                     handles(zone, in: size)
-                    if dragOrigin != nil { measurement(zone, in: size) }
+                    if dragOrigin != nil { measurement(zone.frame, zone.color, in: size) }
                 }
                 if model.isTesting { fingers(in: size) }
             }
             .coordinateSpace(name: Self.coordinates)
+            .onContinuousHover(coordinateSpace: .named(Self.coordinates)) { phase in
+                if case .active(let location) = phase {
+                    pointer.location = location
+                } else {
+                    pointer.location = nil
+                }
+            }
             .animation(motion, value: model.selectedZoneID)
             .animation(motion, value: model.selectedProfile?.zones.map(\.id))
             .animation(motion, value: model.preferences.showsGrid)
@@ -62,7 +77,7 @@ struct TrackpadCanvas: View {
 
     private var motion: Animation? { reducesMotion ? nil : .snappy(duration: 0.25) }
 
-    private var surface: some View {
+    private func surface(in size: CGSize) -> some View {
         TrackpadShape()
             .fill(Color(nsColor: .controlBackgroundColor))
             .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
@@ -72,7 +87,56 @@ struct TrackpadCanvas: View {
                 model.selectedZoneID = nil
                 isFocused = true
             }
+            .gesture(drawGesture(in: size), including: model.isTesting ? .none : .all)
+            .cursor(.draw, isEnabled: !model.isTesting)
             .accessibilityHidden(true)
+    }
+
+    // MARK: Drawing
+
+    /// Dragging on the empty surface draws a new zone.
+    private func drawGesture(in size: CGSize) -> some SwiftUI.Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.coordinates))
+            .onChanged { value in
+                model.selectedZoneID = nil
+                func normalized(_ point: CGPoint) -> (x: Double, y: Double) {
+                    (point.x / size.width, point.y / size.height)
+                }
+                (draft, guides) = Snapping.draw(
+                    from: normalized(value.startLocation), to: normalized(value.location),
+                    others: (model.selectedProfile?.zones ?? []).map(\.frame),
+                    tolerance: tolerance(in: size), grid: grid)
+            }
+            .onEnded { _ in
+                if let draft, draft.isLargeEnough {
+                    model.addZone(.drawn(draft, on: model.trackpadSize))
+                }
+                draft = nil
+                guides = Snapping.Guides()
+                isFocused = true
+            }
+    }
+
+    /// Dashed and gray while it is too small to become a zone.
+    @ViewBuilder private func draftView(_ frame: ZoneFrame, in size: CGSize) -> some View {
+        let zone = Zone.drawn(frame, on: model.trackpadSize)
+        let color = frame.isLargeEnough ? zone.color : .gray
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(color.opacity(0.2))
+            .strokeBorder(
+                color,
+                style: StrokeStyle(lineWidth: 1.5, dash: frame.isLargeEnough ? [] : [4, 3])
+            )
+            .overlay {
+                if frame.isLargeEnough {
+                    Image(systemName: zone.gesture.symbol).foregroundStyle(color)
+                }
+            }
+            .frame(width: frame.width * size.width, height: frame.height * size.height)
+            .offset(x: frame.x * size.width, y: frame.y * size.height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        measurement(frame, color, showsSize: true, in: size)
     }
 
     // MARK: Zones
@@ -91,6 +155,7 @@ struct TrackpadCanvas: View {
         )
         .frame(width: frame.width * size.width, height: frame.height * size.height)
         .offset(x: frame.x * size.width, y: frame.y * size.height)
+        .cursor(.move, isEnabled: !model.isTesting)
         .onTapGesture { select(zone) }
         .gesture(moveGesture(zone, in: size), including: model.isTesting ? .none : .all)
         .contextMenu {
@@ -116,11 +181,17 @@ struct TrackpadCanvas: View {
                 if dragOrigin == nil { select(zone) }
                 var frame = dragOrigin ?? zone.frame
                 dragOrigin = frame
-                frame.x += value.translation.width / size.width
-                frame.y += value.translation.height / size.height
+                var (dx, dy) = (value.translation.width, value.translation.height)
+                if NSEvent.modifierFlags.contains(.shift) {
+                    // Along one axis only.
+                    if abs(dx) > abs(dy) { dy = 0 } else { dx = 0 }
+                }
+                frame.x += dx / size.width
+                frame.y += dy / size.height
+                let tolerance = tolerance(in: size)
                 let (result, lines) = Snapping.move(
-                    frame, others: otherFrames(zone), tolerance: tolerance(in: size) ?? (-1, -1),
-                    grid: grid)
+                    frame, others: otherFrames(zone), tolerance: tolerance ?? (-1, -1),
+                    grid: tolerance == nil ? nil : grid)
                 guides = lines
                 model.updateZone(zone.id, key: "move") { $0.frame = result }
             }
@@ -128,7 +199,12 @@ struct TrackpadCanvas: View {
     }
 
     private func handles(_ zone: Zone, in size: CGSize) -> some View {
-        ForEach(ResizeHandle.all, id: \.edges.rawValue) { handle in
+        // Small zones keep only the handles that can be told apart.
+        let handles = ResizeHandle.all.filter {
+            ($0.x != 0.5 || zone.frame.width * size.width >= 44)
+                && ($0.y != 0.5 || zone.frame.height * size.height >= 44)
+        }
+        return ForEach(handles, id: \.edges.rawValue) { handle in
             Circle()
                 .fill(.white)
                 .stroke(zone.color, lineWidth: 2)
@@ -136,6 +212,7 @@ struct TrackpadCanvas: View {
                 .frame(width: 9, height: 9)
                 .padding(5)
                 .contentShape(Rectangle())
+                .cursor(.resize(handle.edges))
                 .position(
                     x: (zone.frame.x + zone.frame.width * handle.x) * size.width,
                     y: (zone.frame.y + zone.frame.height * handle.y) * size.height)
@@ -153,6 +230,7 @@ struct TrackpadCanvas: View {
             .onChanged { value in
                 let origin = dragOrigin ?? zone.frame
                 dragOrigin = origin
+                isResizing = true
                 let (result, lines) = Snapping.resize(
                     origin, edges: edges, dx: value.translation.width / size.width,
                     dy: value.translation.height / size.height, others: otherFrames(zone),
@@ -165,27 +243,33 @@ struct TrackpadCanvas: View {
 
     private func endDrag() {
         dragOrigin = nil
+        isResizing = false
         guides = Snapping.Guides()
     }
 
-    /// The real size of the zone, shown while it changes.
-    private func measurement(_ zone: Zone, in size: CGSize) -> some View {
-        let format = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0))
-        let width = (zone.frame.width * model.trackpadSize.width).formatted(format)
-        let height = (zone.frame.height * model.trackpadSize.height).formatted(format)
-        let isNearBottom = zone.frame.maxY > 0.88
-        return Text(verbatim: "\(width) × \(height) mm")
+    /// The real size while it changes, or the distance to the top left corner.
+    private func measurement(
+        _ frame: ZoneFrame, _ color: Color, showsSize: Bool = false, in size: CGSize
+    ) -> some View {
+        func millimeters(_ value: Double, _ total: Double) -> String {
+            (value * total).formatted(.number.precision(.fractionLength(0...1)))
+        }
+        let trackpad = model.trackpadSize
+        let text =
+            showsSize || isResizing
+            ? "\(millimeters(frame.width, trackpad.width)) × \(millimeters(frame.height, trackpad.height)) mm"
+            : "← \(millimeters(frame.x, trackpad.width))  ↑ \(millimeters(frame.y, trackpad.height)) mm"
+        return Text(verbatim: text)
             .font(.caption.weight(.medium))
             .monospacedDigit()
             .foregroundStyle(.white)
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
-            .background(zone.color, in: Capsule())
+            .background(color, in: Capsule())
             .fixedSize()
             .position(
-                x: min(max((zone.frame.x + zone.frame.width / 2) * size.width, 40), size.width - 40),
-                y: isNearBottom
-                    ? zone.frame.y * size.height - 16 : zone.frame.maxY * size.height + 16)
+                x: min(max((frame.x + frame.width / 2) * size.width, 48), size.width - 48),
+                y: frame.maxY > 0.9 ? frame.y * size.height - 16 : frame.maxY * size.height + 16)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -198,30 +282,42 @@ struct TrackpadCanvas: View {
         guard model.preferences.snapsZones, !NSEvent.modifierFlags.contains(.command) else {
             return nil
         }
-        return (Self.snapDistance / size.width, Self.snapDistance / size.height)
+        // Neighbors must not hide the lines of a fine grid.
+        let spacing = Double(model.preferences.gridSpacing) * size.width / model.trackpadSize.width
+        let distance =
+            model.preferences.showsGrid ? min(Self.snapDistance, spacing * 0.5) : Self.snapDistance
+        return (distance / size.width, distance / size.height)
     }
 
     /// Zones follow the grid only while it is visible.
     private var grid: (x: Double, y: Double)? {
         guard model.preferences.showsGrid else { return nil }
-        return (
-            Self.gridSpacing / model.trackpadSize.width,
-            Self.gridSpacing / model.trackpadSize.height
-        )
+        let spacing = Double(model.preferences.gridSpacing)
+        return (spacing / model.trackpadSize.width, spacing / model.trackpadSize.height)
     }
 
-    /// Arrow keys move the selection; with Shift, in larger steps.
+    /// Arrow keys move the selection 1 mm, or 5 mm with Shift. With Option they
+    /// resize it from the bottom right corner.
     private func nudge(_ press: KeyPress) -> KeyPress.Result {
         guard let id = model.selectedZoneID, !model.isTesting else { return .ignored }
-        let step = press.modifiers.contains(.shift) ? 0.05 : 0.01
+        let distance = press.modifiers.contains(.shift) ? 5.0 : 1.0
+        var (dx, dy) = (0.0, 0.0)
+        switch press.key {
+        case .leftArrow: dx = -distance / model.trackpadSize.width
+        case .rightArrow: dx = distance / model.trackpadSize.width
+        case .upArrow: dy = -distance / model.trackpadSize.height
+        default: dy = distance / model.trackpadSize.height
+        }
         model.updateZone(id, key: "nudge") { zone in
-            switch press.key {
-            case .leftArrow: zone.frame.x -= step
-            case .rightArrow: zone.frame.x += step
-            case .upArrow: zone.frame.y -= step
-            default: zone.frame.y += step
+            if press.modifiers.contains(.option) {
+                (zone.frame, _) = Snapping.resize(
+                    zone.frame, edges: [.right, .bottom], dx: dx, dy: dy, others: [],
+                    tolerance: nil)
+            } else {
+                zone.frame.x += dx
+                zone.frame.y += dy
+                zone.frame = zone.frame.clamped
             }
-            zone.frame = zone.frame.clamped
         }
         return .handled
     }
@@ -416,39 +512,95 @@ private struct ZoneShape: View {
 
 // MARK: - Grid and rulers
 
-/// Dots at every division and fine lines every second one, in real millimeters.
+/// Graph paper in real millimeters, with stronger lines every 5 and 10.
 private struct MillimeterGrid: View {
     let trackpad: TrackpadSize
-    let spacing: Double
+    let spacing: Int
 
     var body: some View {
         Canvas { context, size in
             let scale = size.width / trackpad.width
-            let columns = Int(trackpad.width / spacing)
-            let rows = Int(trackpad.height / spacing)
-            var lines = Path()
-            var dots = Path()
-            for column in 1...columns {
-                let x = Double(column) * spacing * scale
-                if column.isMultiple(of: 2) {
-                    lines.move(to: CGPoint(x: x, y: 0))
-                    lines.addLine(to: CGPoint(x: x, y: size.height))
-                }
-                for row in 1...rows {
-                    let y = Double(row) * spacing * scale
-                    dots.addEllipse(in: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5))
-                }
+            var levels = [Path(), Path(), Path()]
+            func add(_ millimeter: Int, _ line: (Double) -> (CGPoint, CGPoint)) {
+                let level = millimeter.isMultiple(of: 10) ? 2 : millimeter.isMultiple(of: 5) ? 1 : 0
+                let (start, end) = line(Double(millimeter) * scale)
+                levels[level].move(to: start)
+                levels[level].addLine(to: end)
             }
-            for row in stride(from: 2, through: rows, by: 2) {
-                let y = Double(row) * spacing * scale
-                lines.move(to: CGPoint(x: 0, y: y))
-                lines.addLine(to: CGPoint(x: size.width, y: y))
+            for x in stride(from: spacing, to: Int(trackpad.width.rounded(.up)), by: spacing) {
+                add(x) { (CGPoint(x: $0, y: 0), CGPoint(x: $0, y: size.height)) }
             }
-            context.stroke(lines, with: .color(.primary.opacity(0.06)), lineWidth: 0.5)
-            context.fill(dots, with: .color(.primary.opacity(0.22)))
+            for y in stride(from: spacing, to: Int(trackpad.height.rounded(.up)), by: spacing) {
+                add(y) { (CGPoint(x: 0, y: $0), CGPoint(x: size.width, y: $0)) }
+            }
+            for (path, opacity) in zip(levels, [0.07, 0.13, 0.24]) {
+                context.stroke(path, with: .color(.primary.opacity(opacity)), lineWidth: 0.5)
+            }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Kept apart so that moving the pointer only redraws its marks.
+@MainActor @Observable
+private final class PointerPosition {
+    var location: CGPoint?
+}
+
+/// The position of the pointer on both rulers.
+private struct PointerMarks: View {
+    let pointer: PointerPosition
+
+    var body: some View {
+        if let location = pointer.location {
+            ZStack(alignment: .topLeading) {
+                Rectangle().frame(width: 1, height: 11).offset(x: location.x - 0.5, y: -14)
+                Rectangle().frame(width: 11, height: 1).offset(x: -14, y: location.y - 0.5)
+            }
+            .foregroundStyle(.red)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+private enum CanvasCursor {
+    case draw, move
+    case resize(Snapping.Edges)
+}
+
+extension View {
+    /// Cursor shapes need macOS 15. Earlier versions keep the arrow.
+    @ViewBuilder fileprivate func cursor(_ cursor: CanvasCursor, isEnabled: Bool = true)
+        -> some View
+    {
+        if #available(macOS 15, *) {
+            pointerStyle(isEnabled ? cursor.style : nil)
+        } else {
+            self
+        }
+    }
+}
+
+@available(macOS 15, *)
+extension CanvasCursor {
+    fileprivate var style: PointerStyle {
+        switch self {
+        case .draw: .rectSelection
+        case .move: .grabIdle
+        case .resize(let edges):
+            switch edges {
+            case .left: .frameResize(position: .leading)
+            case .right: .frameResize(position: .trailing)
+            case .top: .frameResize(position: .top)
+            case .bottom: .frameResize(position: .bottom)
+            case [.left, .top]: .frameResize(position: .topLeading)
+            case [.right, .top]: .frameResize(position: .topTrailing)
+            case [.left, .bottom]: .frameResize(position: .bottomLeading)
+            default: .frameResize(position: .bottomTrailing)
+            }
+        }
     }
 }
 
@@ -478,11 +630,11 @@ private struct Rulers: View {
             }
             func ruler(length: Double, isVertical: Bool) {
                 var ticks = Path()
-                for millimeter in stride(from: 0, through: Int(length), by: 5) {
+                for millimeter in 0...Int(length) {
                     let position = inset + Double(millimeter) * scale
-                    let isMajor = millimeter.isMultiple(of: 20)
+                    let isMajor = millimeter.isMultiple(of: 10)
                     let end = inset - 4
-                    let start = end - (isMajor ? 5 : 2.5)
+                    let start = end - (isMajor ? 6 : millimeter.isMultiple(of: 5) ? 4 : 2)
                     ticks.move(
                         to: isVertical
                             ? CGPoint(x: start, y: position) : CGPoint(x: position, y: start))

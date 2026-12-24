@@ -68,18 +68,19 @@ private struct ZoneInspector: View {
                 .animation(.snappy, value: zone.action.kind)
             }
             issues
+            Section("Position and Size") {
+                lengthField("Left", \.x, of: model.trackpadSize.width)
+                lengthField("Top", \.y, of: model.trackpadSize.height)
+                lengthField("Width", \.width, of: model.trackpadSize.width)
+                lengthField("Height", \.height, of: model.trackpadSize.height)
+                alignment
+            }
             Section("Zone") {
                 TextField("Name", text: bind(\.name, key: "name"), prompt: Text(zone.action.title))
                 Toggle("Enabled", isOn: bind(\.isEnabled))
             }
             gestureSection
             actionSection
-            Section("Position and Size") {
-                percentField("Left", \.x)
-                percentField("Top", \.y)
-                percentField("Width", \.width)
-                percentField("Height", \.height)
-            }
             Section {
                 HStack {
                     Button("Duplicate") { model.duplicateZone(zone.id) }
@@ -197,15 +198,18 @@ private struct ZoneInspector: View {
         }
     }
 
-    private func percentField(
-        _ title: LocalizedStringKey, _ path: WritableKeyPath<ZoneFrame, Double>
+    /// A distance on the real trackpad. The stepper goes to whole millimeters.
+    private func lengthField(
+        _ title: LocalizedStringKey, _ path: WritableKeyPath<ZoneFrame, Double>, of total: Double
     ) -> some View {
         let value = Binding(
-            get: { (zone.frame[keyPath: path] * 1000).rounded() / 10 },
+            get: { (zone.frame[keyPath: path] * total * 10).rounded() / 10 },
             set: { value in
-                model.updateZone(zone.id, key: "frame") {
-                    $0.frame[keyPath: path] = value / 100
-                    $0.frame = $0.frame.clamped
+                setFrame {
+                    $0[keyPath: path] = value / total
+                    // Growing stops at the edge instead of moving the zone.
+                    $0.width = min($0.width, path == \.width ? 1 - $0.x : 1)
+                    $0.height = min($0.height, path == \.height ? 1 - $0.y : 1)
                 }
             })
         return LabeledContent(title) {
@@ -213,10 +217,51 @@ private struct ZoneInspector: View {
                 TextField(title, value: value, format: .number.precision(.fractionLength(0...1)))
                     .labelsHidden()
                     .multilineTextAlignment(.trailing)
+                    .monospacedDigit()
                     .frame(width: 56)
-                Text(verbatim: "%").foregroundStyle(.secondary)
-                Stepper(title, value: value, in: 0...100, step: 1).labelsHidden()
+                Text(verbatim: "mm").foregroundStyle(.secondary)
+                Stepper(title) {
+                    value.wrappedValue = (value.wrappedValue + 0.01).rounded(.down) + 1
+                } onDecrement: {
+                    value.wrappedValue = max((value.wrappedValue - 0.01).rounded(.up) - 1, 0)
+                }
+                .labelsHidden()
             }
+        }
+    }
+
+    private var alignment: some View {
+        LabeledContent("Align") {
+            HStack(spacing: 2) {
+                alignButton("Align Left", "align.horizontal.left") { $0.x = 0 }
+                alignButton("Center Horizontally", "align.horizontal.center") {
+                    $0.x = (1 - $0.width) / 2
+                }
+                alignButton("Align Right", "align.horizontal.right") { $0.x = 1 - $0.width }
+                Divider().frame(height: 14).padding(.horizontal, 3)
+                alignButton("Align Top", "align.vertical.top") { $0.y = 0 }
+                alignButton("Center Vertically", "align.vertical.center") {
+                    $0.y = (1 - $0.height) / 2
+                }
+                alignButton("Align Bottom", "align.vertical.bottom") { $0.y = 1 - $0.height }
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+
+    private func alignButton(
+        _ title: LocalizedStringKey, _ symbol: String, _ change: @escaping (inout ZoneFrame) -> Void
+    ) -> some View {
+        Button(title, systemImage: symbol) { withAnimation(.snappy) { setFrame(change) } }
+            .labelStyle(.iconOnly)
+            .frame(width: 22)
+            .help(title)
+    }
+
+    private func setFrame(_ change: (inout ZoneFrame) -> Void) {
+        model.updateZone(zone.id, key: "frame") {
+            change(&$0.frame)
+            $0.frame = $0.frame.clamped
         }
     }
 }

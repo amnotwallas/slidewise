@@ -8,10 +8,12 @@ PadKeys adds configurable zones to the Mac trackpad. Slide along an edge to chan
 
 - Slides, one-shot swipes, taps, double taps, long presses and clicks, with one to four fingers and optional modifier keys.
 - Actions: volume, brightness, media keys, tabs, keyboard shortcuts, clicks, opening applications and placing windows.
-- A visual editor drawn to scale, with a millimeter grid, alignment guides, conflict warnings, undo and a test mode that shows your fingers without performing actions.
+- A visual editor drawn to scale, with a grid of 1, 2 or 5 millimeters, alignment guides, conflict warnings, undo and a test mode that shows your fingers without performing actions.
 - A Global profile, plus profiles that replace it while an application is active. Profiles can be exported and imported.
 - English and Spanish, light and dark appearance.
 - No account, telemetry or network access.
+
+In the editor, drag on an empty area to draw a zone. Arrow keys move the selected zone 1 mm, or 5 mm with Shift, and resize it with Option. While dragging, Command ignores the grid and Shift keeps one direction.
 
 The default profile uses the left edge for brightness, the right edge for volume and the top edge to switch tabs. Two click zones along the bottom are included but turned off, because they change how native clicks behave. The center is left to macOS.
 

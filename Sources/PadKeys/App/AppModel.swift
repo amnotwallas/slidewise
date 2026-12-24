@@ -370,8 +370,8 @@ final class AppModel {
     func duplicateZone(_ id: Zone.ID) {
         guard var zone = selectedProfile?.zones.first(where: { $0.id == id }) else { return }
         zone.id = UUID()
-        zone.frame.x += 0.04
-        zone.frame.y += 0.04
+        zone.frame.x += 5 / trackpadSize.width
+        zone.frame.y += 5 / trackpadSize.height
         zone.frame = zone.frame.clamped
         addZone(zone)
     }

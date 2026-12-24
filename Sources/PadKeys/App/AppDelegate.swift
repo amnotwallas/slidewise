@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc func openEditor(_ sender: Any?) {
         if editorWindow == nil {
             let window = makeWindow(
-                title: String(localized: "PadKeys"), size: NSSize(width: 1080, height: 640),
+                title: String(localized: "PadKeys"), size: NSSize(width: 1200, height: 740),
                 resizable: true, content: EditorView(model: model))
             window.contentMinSize = NSSize(width: 860, height: 520)
             window.toolbarStyle = .unified

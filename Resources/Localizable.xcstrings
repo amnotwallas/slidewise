@@ -71,12 +71,22 @@
         }
       }
     },
-    "Add a virtual button or a slider" : {
+    "Add a virtual button or a slider. You can also draw it on the trackpad." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agregar un botón virtual o un deslizador"
+            "value" : "Agregar un botón virtual o un control deslizante. También puedes dibujarlo sobre el trackpad."
+          }
+        }
+      }
+    },
+    "Align" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alinear"
           }
         }
       }
@@ -91,12 +101,52 @@
         }
       }
     },
-    "Align zones while dragging. Hold Command to place them freely." : {
+    "Align Bottom" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alinear las zonas al arrastrarlas. Mantén presionada Comando para colocarlas libremente."
+            "value" : "Alinear abajo"
+          }
+        }
+      }
+    },
+    "Align Left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alinear a la izquierda"
+          }
+        }
+      }
+    },
+    "Align Right" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alinear a la derecha"
+          }
+        }
+      }
+    },
+    "Align Top" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alinear arriba"
+          }
+        }
+      }
+    },
+    "Align zones to the grid and to each other. Hold Command to place them freely." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alinear las zonas con la cuadrícula y entre sí. Mantén presionada Comando para colocarlas libremente."
           }
         }
       }
@@ -187,6 +237,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Botón"
+          }
+        }
+      }
+    },
+    "Center Horizontally" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centrar horizontalmente"
+          }
+        }
+      }
+    },
+    "Center Vertically" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centrar verticalmente"
           }
         }
       }
@@ -297,6 +367,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactivar"
+          }
+        }
+      }
+    },
+    "Distance between the lines of the grid" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distancia entre las líneas de la cuadrícula"
           }
         }
       }
@@ -467,6 +547,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Global"
+          }
+        }
+      }
+    },
+    "Grid Spacing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espaciado de la cuadrícula"
           }
         }
       }
@@ -1161,12 +1251,12 @@
         }
       }
     },
-    "Show or hide a grid of 5 millimeters" : {
+    "Show or hide the grid" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrar u ocultar una cuadrícula de 5 milímetros"
+            "value" : "Mostrar u ocultar la cuadrícula"
           }
         }
       }

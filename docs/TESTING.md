@@ -11,9 +11,9 @@ Checked on December 24, 2026 with a MacBook Air (M4) and macOS 27.0.1. Update th
 | Holding and releasing the pointer, rewriting clicks | Swift tests that call the event handler directly, without a real tap |
 | Real contacts reach the packaged app | Log of the running app |
 | Volume and brightness change and return to the exact value | Direct calls on the Mac |
-| Selecting, moving, resizing, aligning and undoing in the editor | Mouse events sent to the view inside a test process |
+| Drawing, selecting, moving, resizing, aligning and undoing in the editor, in whole millimeters | Mouse events sent to the view inside a test process |
 | Appearance in light, dark, English and Spanish | Views rendered to images |
-| All 166 strings are translated | `scripts/strings.py check` |
+| All 175 strings are translated | `scripts/strings.py check` |
 
 ## Not verified yet
 

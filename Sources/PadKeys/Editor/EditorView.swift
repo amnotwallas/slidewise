@@ -14,10 +14,10 @@ struct EditorView: View {
                 NoticeBar(model: model)
                 VStack(spacing: 20) {
                     TrackpadCanvas(model: model)
-                        .frame(maxWidth: 860, maxHeight: .infinity)
+                        .frame(maxWidth: 1100, maxHeight: .infinity)
                     CanvasBar(model: model)
                 }
-                .padding(EdgeInsets(top: 20, leading: 28, bottom: 20, trailing: 28))
+                .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 24))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .animation(.snappy, value: model.hasAccessibility)
@@ -33,20 +33,32 @@ struct EditorView: View {
         }
     }
 
+    /// Starts with whole millimeters.
+    private func add(_ zone: Zone) {
+        var zone = zone
+        let size = model.trackpadSize
+        zone.frame = ZoneFrame(
+            x: (zone.frame.x * size.width).rounded() / size.width,
+            y: (zone.frame.y * size.height).rounded() / size.height,
+            width: (zone.frame.width * size.width).rounded() / size.width,
+            height: (zone.frame.height * size.height).rounded() / size.height)
+        model.addZone(zone)
+    }
+
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItemGroup {
             Menu {
-                Button("Button", systemImage: "hand.tap") { model.addZone(.newButton) }
+                Button("Button", systemImage: "hand.tap") { add(.newButton) }
                 Button("Vertical Slider", systemImage: "arrow.up.and.down") {
-                    model.addZone(.newVerticalSlider)
+                    add(.newVerticalSlider)
                 }
                 Button("Horizontal Slider", systemImage: "arrow.left.and.right") {
-                    model.addZone(.newHorizontalSlider)
+                    add(.newHorizontalSlider)
                 }
             } label: {
                 Label("Add Zone", systemImage: "plus")
             }
-            .help("Add a virtual button or a slider")
+            .help("Add a virtual button or a slider. You can also draw it on the trackpad.")
 
             Toggle(isOn: $model.isPaused) {
                 Label("Pause Gestures", systemImage: "pause")
@@ -61,6 +73,15 @@ struct EditorView: View {
 }
 
 extension Zone {
+    /// The kind of control that suits a shape drawn by the user.
+    static func drawn(_ frame: ZoneFrame, on trackpad: TrackpadSize) -> Zone {
+        let ratio = frame.width * trackpad.width / max(frame.height * trackpad.height, 0.001)
+        var zone: Zone =
+            ratio >= 2 ? .newHorizontalSlider : ratio <= 0.5 ? .newVerticalSlider : .newButton
+        zone.frame = frame
+        return zone
+    }
+
     static var newButton: Zone {
         Zone(
             frame: ZoneFrame(x: 0.4, y: 0.4, width: 0.2, height: 0.2), gesture: .doubleTap,
@@ -135,11 +156,20 @@ private struct CanvasBar: View {
                 Toggle(isOn: $model.preferences.showsGrid) {
                     Label("Show Grid", systemImage: "grid")
                 }
-                .help("Show or hide a grid of 5 millimeters")
+                .help("Show or hide the grid")
+                Picker("Grid Spacing", selection: $model.preferences.gridSpacing) {
+                    ForEach(Preferences.gridSpacings, id: \.self) {
+                        Text(verbatim: "\($0.formatted()) mm").tag($0)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .disabled(!model.preferences.showsGrid)
+                .help("Distance between the lines of the grid")
                 Toggle(isOn: $model.preferences.snapsZones) {
                     Label("Align Automatically", systemImage: "align.horizontal.left")
                 }
-                .help("Align zones while dragging. Hold Command to place them freely.")
+                .help("Align zones to the grid and to each other. Hold Command to place them freely.")
             }
             Divider().frame(height: 16)
             Button {

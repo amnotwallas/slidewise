@@ -222,7 +222,7 @@ private func temporaryStore() -> ConfigurationStore {
         let free = ZoneFrame(x: 0.612, y: 0.33, width: 0.1, height: 0.1)
         let (aligned, guides) = Snapping.move(
             free, others: [other], tolerance: (0.015, 0.015), grid: (0.05, 0.05))
-        #expect(abs(aligned.x - 0.6) < 1e-9 && abs(aligned.y - 0.33) < 1e-9)
+        #expect(abs(aligned.x - 0.6) < 1e-9 && abs(aligned.y - 0.35) < 1e-9)
         #expect(guides == Snapping.Guides())
         let (neighbor, _) = Snapping.move(
             frame, others: [other], tolerance: (0.02, 0.02), grid: (0.32, 0.32))
@@ -231,6 +231,24 @@ private func temporaryStore() -> ConfigurationStore {
             free, edges: .right, dx: 0.085, dy: 0, others: [], tolerance: (0.015, 0.015),
             grid: (0.05, 0.05))
         #expect(abs(resized.maxX - 0.8) < 1e-9)
+    }
+
+    @Test func theMinimumSizeStaysOnTheGrid() {
+        let start = ZoneFrame(x: 0.6, y: 0.6, width: 0.3, height: 0.3)
+        let (small, _) = Snapping.resize(
+            start, edges: [.right, .top], dx: -0.29, dy: 0.29, others: [],
+            tolerance: (0.001, 0.001), grid: (0.03, 0.03))
+        #expect(abs(small.maxX - 0.66) < 1e-9 && abs(small.y - 0.84) < 1e-9)
+        #expect(small.isLargeEnough)
+    }
+
+    @Test func drawingWorksInAnyDirectionAndStaysInside() {
+        let (drawn, guides) = Snapping.draw(
+            from: (0.912, 0.688), to: (0.703, 1.2), others: [], tolerance: (0.01, 0.01),
+            grid: (0.05, 0.05))
+        #expect(abs(drawn.x - 0.7) < 1e-9 && abs(drawn.maxX - 0.9) < 1e-9)
+        #expect(abs(drawn.y - 0.7) < 1e-9 && abs(drawn.maxY - 1) < 1e-9)
+        #expect(guides == Snapping.Guides(x: nil, y: 1))
     }
 
     @Test func resizingRespectsTheMinimumSize() {
