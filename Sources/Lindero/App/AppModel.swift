@@ -151,6 +151,7 @@ final class AppModel {
         let trusted = AXIsProcessTrusted()
         guard trusted != hasAccessibility || trusted != hasTap else { return }
         hasAccessibility = trusted
+        log.notice("Accessibility allowed: \(trusted)")
         if trusted {
             let tap = EventTap(
                 handler: { [pipeline] in pipeline!.handle($0, $1) },
@@ -221,6 +222,7 @@ final class AppModel {
             trackpadSize = size
             pipeline.setSize(size)
             trackpadStatus = .running
+            log.notice("Trackpad ready: \(size.width) x \(size.height) mm")
         } else {
             log.error("No compatible trackpad")
             trackpadStatus = .unavailable

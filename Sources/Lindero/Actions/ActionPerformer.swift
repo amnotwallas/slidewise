@@ -20,7 +20,11 @@ final class ActionPerformer: @unchecked Sendable {
 
     func perform(_ event: GestureEvent) {
         switch event {
-        case .slideBegan: queue.async { self.stepsSinceFeedback = 0 }
+        case .slideBegan(let zone):
+            queue.async {
+                log.debug("Slide: \(zone.action.kind.rawValue, privacy: .public)")
+                self.stepsSinceFeedback = 0
+            }
         case .slideStepped(let zone, let steps): queue.async { self.slide(zone, steps) }
         case .slideEnded: break
         case .triggered(let zone):

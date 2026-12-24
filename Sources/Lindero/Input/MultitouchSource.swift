@@ -60,6 +60,7 @@ final class MultitouchSource: @unchecked Sendable {
     private var device: MTDeviceRef?
     // Only touched by the framework's callback thread.
     private var invalidFrames = 0
+    private var hasReceivedContact = false
 
     init(onFrame: @escaping FrameHandler, onIncompatible: @escaping @Sendable () -> Void) {
         self.onFrame = onFrame
@@ -124,6 +125,10 @@ final class MultitouchSource: @unchecked Sendable {
             return
         }
         invalidFrames = 0
+        if !hasReceivedContact, count > 0 {
+            hasReceivedContact = true
+            log.notice("Receiving contacts")
+        }
         onFrame(
             frame.filter {
                 $0.state == Int32(MTContactStateMakeTouch) || $0.state == Int32(MTContactStateTouching)
