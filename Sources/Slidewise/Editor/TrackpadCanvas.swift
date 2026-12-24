@@ -37,7 +37,9 @@ struct TrackpadCanvas: View {
                     PointerMarks(pointer: pointer)
                 }
                 ForEach(model.selectedProfile?.zones ?? []) { zone in
-                    zoneView(zone, hasIssue: warned.contains(zone.id), in: size)
+                    zoneView(
+                        zone, hasIssue: warned.contains(zone.id) || model.isBlocked(zone), in: size
+                    )
                         .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
                 if let draft { draftView(draft, in: size) }

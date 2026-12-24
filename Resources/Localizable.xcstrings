@@ -781,6 +781,16 @@
         }
       }
     },
+    "Media controls, tabs, shortcuts, clicks and windows need the Accessibility permission." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los controles multimedia, las pestañas, los atajos, los clics y las ventanas necesitan el permiso de Accesibilidad."
+          }
+        }
+      }
+    },
     "Middle Click" : {
       "localizations" : {
         "es" : {
@@ -1201,16 +1211,6 @@
         }
       }
     },
-    "Shortcuts, clicks and windows need the Accessibility permission." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los atajos, los clics y las ventanas necesitan el permiso de Accesibilidad."
-          }
-        }
-      }
-    },
     "Show Grid" : {
       "localizations" : {
         "es" : {
@@ -1447,6 +1447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta zona puede ser demasiado pequeña para acertar siempre."
+          }
+        }
+      }
+    },
+    "This zone will not work without the Accessibility permission." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta zona no funcionará sin el permiso de Accesibilidad."
           }
         }
       }

@@ -309,6 +309,11 @@ final class AppModel {
             in: selectedProfile?.zones ?? [], native: nativeGestures, size: trackpadSize)
     }
 
+    /// Whether an enabled zone does nothing until the permission is given.
+    func isBlocked(_ zone: Zone) -> Bool {
+        zone.isEnabled && zone.needsAccessibility && !hasAccessibility
+    }
+
     var preferences: Preferences {
         get { configuration.preferences }
         set {

@@ -21,6 +21,15 @@ import Testing
         model.undoManager.endUndoGrouping()
     }
 
+    @Test func mediaZonesAreMarkedWithoutThePermission() {
+        var zone = Zone.newButton
+        zone.action = Action(.nextTrack)
+        #expect(zone.needsAccessibility && model.isBlocked(zone) == !model.hasAccessibility)
+        zone.isEnabled = false
+        #expect(!model.isBlocked(zone))
+        #expect(!model.isBlocked(.newVerticalSlider))
+    }
+
     @Test func zonesCanBeAddedDuplicatedAndDeletedWithUndo() throws {
         let original = try #require(model.selectedProfile?.zones)
         step { model.addZone(.newButton) }

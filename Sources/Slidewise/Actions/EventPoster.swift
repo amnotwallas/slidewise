@@ -14,9 +14,9 @@ enum EventPoster {
     // A private source keeps physically held modifiers out of the result.
     private nonisolated(unsafe) static let source = CGEventSource(stateID: .privateState)
 
-    private static func post(_ event: CGEvent?) {
+    private static func post(_ event: CGEvent?, at tap: CGEventTapLocation = .cgSessionEventTap) {
         event?.setIntegerValueField(.eventSourceUserData, value: signature)
-        event?.post(tap: .cgSessionEventTap)
+        event?.post(tap: tap)
     }
 
     static func press(_ shortcut: Shortcut) {
@@ -31,7 +31,10 @@ enum EventPoster {
     /// With `isFine`, volume and brightness keys move a quarter of a step, as
     /// they do on the keyboard with Shift and Option.
     static func press(_ key: MediaKey, isFine: Bool = false) {
-        for isDown in [true, false] { post(event(key, isDown: isDown, isFine: isFine)?.cgEvent) }
+        for isDown in [true, false] {
+            // Where the real keys enter, so that every listener receives them.
+            post(event(key, isDown: isDown, isFine: isFine)?.cgEvent, at: .cghidEventTap)
+        }
     }
 
     static func event(_ key: MediaKey, isDown: Bool, isFine: Bool) -> NSEvent? {

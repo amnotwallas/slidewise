@@ -107,7 +107,9 @@ private struct NoticeBar: View {
         if model.trackpadStatus == .unavailable {
             notice("No compatible trackpad was found. You can still edit your profiles.")
         } else if !model.hasAccessibility {
-            notice("Shortcuts, clicks and windows need the Accessibility permission.") {
+            notice(
+                "Media controls, tabs, shortcuts, clicks and windows need the Accessibility permission."
+            ) {
                 Button("Allow…") { model.requestAccessibility() }
             }
         }

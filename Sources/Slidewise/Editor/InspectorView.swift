@@ -67,6 +67,21 @@ private struct ZoneInspector: View {
                 }
                 .animation(.snappy, value: zone.action.kind)
             }
+            if model.isBlocked(zone) {
+                Section {
+                    LabeledContent {
+                        Button("Allow…") { model.requestAccessibility() }
+                    } label: {
+                        Label {
+                            Text("This zone will not work without the Accessibility permission.")
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .symbolRenderingMode(.multicolor)
+                        }
+                        .font(.callout)
+                    }
+                }
+            }
             issues
             Section("Position and Size") {
                 lengthField("Left", \.x, of: model.trackpadSize.width)
