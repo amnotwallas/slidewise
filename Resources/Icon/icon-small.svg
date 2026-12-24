@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<defs>
+<linearGradient id="bgs" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="256">
+<stop offset="0" stop-color="#22374A"/>
+<stop offset="1" stop-color="#060B10"/>
+</linearGradient>
+<linearGradient id="es" gradientUnits="userSpaceOnUse" x1="10" y1="40" x2="200" y2="190">
+<stop offset="0" stop-color="#FF9A2E"/>
+<stop offset="0.42" stop-color="#D45BE8"/>
+<stop offset="0.8" stop-color="#2F80FF"/>
+</linearGradient>
+<linearGradient id="ps" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="256">
+<stop offset="0" stop-color="#40596D"/>
+<stop offset="1" stop-color="#17232D"/>
+</linearGradient>
+<clipPath id="cps">
+<rect width="256" height="256" rx="58"/>
+</clipPath>
+</defs>
+<g clip-path="url(#cps)">
+<rect width="256" height="256" fill="url(#bgs)"/>
+<path d="M-30 66H118A80 80 0 0 1 198 146V290H-30Z" fill="url(#ps)" fill-opacity="1"/>
+<path d="M-30 66H118A80 80 0 0 1 198 146V290" fill="none" stroke="url(#es)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="1"/>
+<circle cx="196" cy="150" r="56" fill="#6FB0FF" fill-opacity="0.45"/>
+<circle cx="196" cy="150" r="43" fill="#fff" fill-opacity="1"/>
+</g>
+</svg>

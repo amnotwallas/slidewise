@@ -1,6 +1,10 @@
-// Draws the app icon: a trackpad with its active edges.
-// Usage: swift scripts/make-icon.swift OUTPUT.icns
+// Builds the app icon from the drawings in Resources/Icon.
+// Usage: swift scripts/make-icon.swift Resources/Icon OUTPUT.icns
 import AppKit
+
+let folder = URL(filePath: CommandLine.arguments[1])
+let detailed = NSImage(contentsOf: folder.appending(path: "icon.svg"))!
+let simple = NSImage(contentsOf: folder.appending(path: "icon-small.svg"))!
 
 func draw(_ pixels: Int) -> Data {
     let bitmap = NSBitmapImageRep(
@@ -9,31 +13,23 @@ func draw(_ pixels: Int) -> Data {
         bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-    let transform = NSAffineTransform()
-    transform.scale(by: CGFloat(pixels) / 1024)
-    transform.concat()
-
-    func box(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ c: NSColor) {
-        c.setFill()
-        NSBezierPath(
-            roundedRect: NSRect(x: x, y: y, width: w, height: h), xRadius: r, yRadius: r
-        ).fill()
-    }
-    let accent = NSColor(srgbRed: 0.10, green: 0.55, blue: 0.53, alpha: 1)
-    box(100, 100, 824, 824, 185, NSColor(srgbRed: 0.13, green: 0.16, blue: 0.19, alpha: 1))
-    box(212, 308, 600, 408, 56, NSColor(srgbRed: 0.90, green: 0.92, blue: 0.93, alpha: 1))
-    box(240, 372, 52, 280, 26, accent)
-    box(732, 372, 52, 280, 26, accent)
-    box(332, 636, 360, 52, 26, accent)
-
+    NSGraphicsContext.current?.imageInterpolation = .high
+    // The margins of the macOS icon grid: 824 of 1024.
+    let margin = CGFloat(pixels) * 100 / 1024
+    (pixels <= 128 ? simple : detailed).draw(
+        in: NSRect(x: 0, y: 0, width: pixels, height: pixels).insetBy(dx: margin, dy: margin))
     NSGraphicsContext.restoreGraphicsState()
     return bitmap.representation(using: .png, properties: [:])!
 }
 
-let output = URL(filePath: CommandLine.arguments[1])
+let output = URL(filePath: CommandLine.arguments[2])
 let set = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).iconset")
 try FileManager.default.createDirectory(at: set, withIntermediateDirectories: true)
-for size in [16, 32, 128, 256, 512] {
+// Recent versions of macOS put a gray frame around drawings of 16 and 32 pixels,
+// so they are left out. The system scales the one of 128 down instead, which is
+// why that size is simple too.
+try draw(64).write(to: set.appending(path: "icon_32x32@2x.png"))
+for size in [128, 256, 512] {
     try draw(size).write(to: set.appending(path: "icon_\(size)x\(size).png"))
     try draw(size * 2).write(to: set.appending(path: "icon_\(size)x\(size)@2x.png"))
 }

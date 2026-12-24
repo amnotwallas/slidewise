@@ -62,6 +62,7 @@ event tap ◀─ pointer and buttons ──┘    └─ recognized gestures ─
 | `Sources/CMultitouch` | Data layouts of the private framework |
 | `Sources/PadKeysCore` | Configuration, versioned JSON files and alignment |
 | `Sources/PadKeys` | The application: input, actions and editor |
+| `Resources/Icon` | Drawings of the app icon, packed by `scripts/make-icon.swift` |
 | `prototypes/contact-probe` | The program used to check the feasibility of contact capture |
 
 ### Safety

@@ -33,11 +33,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // MARK: Status item
 
     private func updateStatusIcon() {
-        let name = model.isPaused ? "pause.rectangle" : "rectangle.and.hand.point.up.left"
         let label =
             model.isPaused
             ? String(localized: "PadKeys, paused") : String(localized: "PadKeys")
-        statusItem?.button?.image = NSImage(systemSymbolName: name, accessibilityDescription: label)
+        let image = StatusIcon.image(isPaused: model.isPaused)
+        image.accessibilityDescription = label
+        statusItem?.button?.image = image
         statusItem?.button?.toolTip = label
     }
 
