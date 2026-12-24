@@ -132,6 +132,13 @@ final class AppModel {
         writeConfiguration()
     }
 
+    /// Undoes `stop()`.
+    func resume() {
+        hasTap = false
+        refreshSystemState()
+        applyConfiguration()
+    }
+
     private func observe(
         _ center: NotificationCenter, _ name: Notification.Name, delay: TimeInterval = 0,
         _ action: @escaping @MainActor (AppModel) -> Void

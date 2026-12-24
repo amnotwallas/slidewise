@@ -37,6 +37,10 @@ The configuration is stored in `~/Library/Application Support/Slidewise/configur
 
 Two click zones along the bottom edge are part of the default profile but turned off, because they change how native clicks behave.
 
+## Memory
+
+macOS does not take back the memory SwiftUI uses until the process ends. After its last window closes, the app waits until the Mac has had no input for 3 seconds, checked every 30, saves, stops its gestures and opens a new copy of itself. If that fails, it resumes and keeps running.
+
 ## Adding a language
 
 Add the translations to `Resources/Localizable.xcstrings`, with Xcode or a text editor, and build. `scripts/strings.py check` reports missing entries. English is the fallback.

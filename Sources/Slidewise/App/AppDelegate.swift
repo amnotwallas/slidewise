@@ -7,6 +7,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var statusItem: NSStatusItem?
     private var editorWindow: NSWindow?
     private var settingsWindow: NSWindow?
+    private var isMenuOpen = false
+    private var restartTask: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
@@ -72,6 +74,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                 action: #selector(NSApplication.terminate), keyEquivalent: "q"))
     }
 
+    func menuWillOpen(_ menu: NSMenu) { isMenuOpen = true }
+    func menuDidClose(_ menu: NSMenu) { isMenuOpen = false }
+
     private func item(
         _ title: String, _ action: Selector, key: String = "", symbol: String? = nil
     ) -> NSMenuItem {
@@ -126,6 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     private func show(_ window: NSWindow?) {
+        restartTask?.cancel()
         // A Dock icon and menu bar only while there is a window to work with.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
@@ -144,7 +150,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             settingsWindow = nil
         }
         window?.contentViewController = nil
-        if editorWindow == nil, settingsWindow == nil { NSApp.setActivationPolicy(.accessory) }
+        if editorWindow == nil, settingsWindow == nil {
+            NSApp.setActivationPolicy(.accessory)
+            restartWhenIdle()
+        }
+    }
+
+    // MARK: Restart
+
+    /// SwiftUI keeps tens of megabytes after its windows close, and only a new
+    /// process gives them back. The app starts over once nobody is using it.
+    private func restartWhenIdle() {
+        restartTask?.cancel()
+        restartTask = Task {
+            repeat {
+                try? await Task.sleep(for: .seconds(30))
+                if Task.isCancelled { return }
+            } while !isIdle
+            restart()
+        }
+    }
+
+    private var isIdle: Bool {
+        let anyInput = CGEventType(rawValue: ~0)!
+        let idleTime = CGEventSource.secondsSinceLastEventType(
+            .combinedSessionState, eventType: anyInput)
+        return idleTime > 3 && !isMenuOpen
+            && !NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) }
+    }
+
+    private func restart() {
+        let options = NSWorkspace.OpenConfiguration()
+        options.createsNewApplicationInstance = true
+        options.activates = false
+        options.addsToRecentItems = false
+        // Two running copies would perform every action twice.
+        model.stop()
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: options) {
+            @Sendable [weak self] application, error in
+            let isRunning = application != nil
+            let reason = error?.localizedDescription ?? ""
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    if isRunning {
+                        NSApp.terminate(nil)
+                    } else {
+                        log.error("Restarting failed: \(reason, privacy: .public)")
+                        self?.model.resume()
+                    }
+                }
+            }
+        }
     }
 }
 
