@@ -147,4 +147,20 @@ import Testing
         #expect(observed.events.contains { if case .slideBegan = $0 { true } else { false } })
         #expect(observed.events.contains { if case .triggered = $0 { true } else { false } })
     }
+
+    /// The tap is off between the two touches, which must not end the gesture.
+    @Test func aDoubleTapInACornerIsRecognized() {
+        pipeline.setZones(
+            [
+                Zone(
+                    frame: ZoneFrame(x: 0.836, y: 0, width: 0.164, height: 0.135),
+                    gesture: .doubleTap, action: Action(.nextTrack))
+            ], ignoresTouchesWhileTyping: false)
+        for _ in 0..<2 {
+            for _ in 0..<8 { touch(0.93, 0.06) }
+            lift()
+            usleep(60_000)
+        }
+        #expect(recorder.events.count == 1)
+    }
 }

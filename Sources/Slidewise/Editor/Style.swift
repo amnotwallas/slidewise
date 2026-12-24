@@ -33,7 +33,6 @@ extension Zone {
 /// app still builds with older SDKs and runs on macOS 14.
 struct GlassBackground: NSViewRepresentable {
     var cornerRadius: CGFloat
-    var blending = NSVisualEffectView.BlendingMode.withinWindow
 
     func makeNSView(context: Context) -> NSView {
         if let type = NSClassFromString("NSGlassEffectView") as? NSView.Type {
@@ -45,7 +44,7 @@ struct GlassBackground: NSViewRepresentable {
         }
         let view = NSVisualEffectView()
         view.material = .popover
-        view.blendingMode = blending
+        view.blendingMode = .withinWindow
         view.state = .active
         view.wantsLayer = true
         view.layer?.cornerRadius = cornerRadius

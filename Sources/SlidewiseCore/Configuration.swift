@@ -50,7 +50,6 @@ public struct Preferences: Codable, Hashable, Sendable {
     public var snapsZones = true
     /// Spacing of the editor's grid in millimeters.
     public var gridSpacing = Self.gridSpacings[0]
-    public var showsLevelIndicator = true
     public var ignoresTouchesWhileTyping = true
 
     public static let gridSpacings = [1, 2, 5]
@@ -68,7 +67,6 @@ public struct Preferences: Codable, Hashable, Sendable {
         snapsZones = try read(.snapsZones, true)
         let spacing = try values.decodeIfPresent(Int.self, forKey: .gridSpacing)
         gridSpacing = Self.gridSpacings.first { $0 == spacing } ?? Self.gridSpacings[0]
-        showsLevelIndicator = try read(.showsLevelIndicator, true)
         ignoresTouchesWhileTyping = try read(.ignoresTouchesWhileTyping, true)
     }
 }

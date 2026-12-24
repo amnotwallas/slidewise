@@ -181,6 +181,16 @@
         }
       }
     },
+    "Already on? Remove Slidewise from the list and allow it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Ya está activada? Quítala de la lista y permítela de nuevo."
+          }
+        }
+      }
+    },
     "Application" : {
       "localizations" : {
         "es" : {
@@ -327,6 +337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Control"
+          }
+        }
+      }
+    },
+    "Control media, tabs, shortcuts, clicks and windows" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlar multimedia, pestañas, atajos, clics y ventanas"
           }
         }
       }
@@ -601,6 +621,16 @@
         }
       }
     },
+    "Hold the pointer still while you slide" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantener quieto el cursor mientras deslizas"
+          }
+        }
+      }
+    },
     "Horizontal Slide" : {
       "localizations" : {
         "es" : {
@@ -781,16 +811,6 @@
         }
       }
     },
-    "Media controls, tabs, shortcuts, clicks and windows need the Accessibility permission." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los controles multimedia, las pestañas, los atajos, los clics y las ventanas necesitan el permiso de Accesibilidad."
-          }
-        }
-      }
-    },
     "Middle Click" : {
       "localizations" : {
         "es" : {
@@ -897,6 +917,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se encontró un trackpad compatible. Aun así puedes editar tus perfiles."
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
           }
         }
       }
@@ -1141,6 +1171,16 @@
         }
       }
     },
+    "See the volume and brightness notices of macOS" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver los avisos de volumen y brillo de macOS"
+          }
+        }
+      }
+    },
     "Select All" : {
       "localizations" : {
         "es" : {
@@ -1241,16 +1281,6 @@
         }
       }
     },
-    "Show volume and brightness level" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar el nivel de volumen y brillo"
-          }
-        }
-      }
-    },
     "Show your fingers and recognized gestures without performing actions" : {
       "localizations" : {
         "es" : {
@@ -1267,6 +1297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Slidewise"
+          }
+        }
+      }
+    },
+    "Slidewise needs your permission" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slidewise necesita tu permiso"
           }
         }
       }
@@ -1497,6 +1537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trackpad no disponible"
+          }
+        }
+      }
+    },
+    "Turn on Slidewise in the Accessibility settings to:" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Slidewise en los ajustes de Accesibilidad para:"
           }
         }
       }

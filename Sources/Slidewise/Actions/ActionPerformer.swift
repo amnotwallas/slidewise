@@ -11,18 +11,13 @@ final class ActionPerformer: @unchecked Sendable {
     private static let maximumFinePresses = 16
 
     private let queue = DispatchQueue(label: "dev.slidewise.actions", qos: .userInteractive)
-    private let showLevel: @MainActor @Sendable (LevelIndicator.Level) -> Void
     // Only used on `queue`.
     private var stepsSinceFeedback = 0
     private var usesLevelKeys = false
 
-    init(showLevel: @escaping @MainActor @Sendable (LevelIndicator.Level) -> Void) {
-        self.showLevel = showLevel
-    }
-
     /// Whether levels change through the keyboard's own keys, which makes macOS
     /// show its notice. Needs the Accessibility permission. Otherwise levels are
-    /// set directly and reported to `showLevel`.
+    /// set directly, without any notice.
     func setUsesLevelKeys(_ value: Bool) {
         queue.async { self.usesLevelKeys = value }
     }
@@ -76,7 +71,6 @@ final class ActionPerformer: @unchecked Sendable {
             }
             return false
         }
-        report(isVolume ? .volume(level) : .brightness(level))
         return level <= 0 || level >= 1
     }
 
@@ -106,11 +100,7 @@ final class ActionPerformer: @unchecked Sendable {
         case .brightnessUp: adjust(.brightness, by: Self.coarseStep)
         case .brightnessDown: adjust(.brightness, by: -Self.coarseStep)
         case .mute:
-            if !usesLevelKeys, let isMuted = SystemVolume.toggleMute() {
-                report(.volume(isMuted ? 0 : SystemVolume.current ?? 0))
-            } else {
-                EventPoster.press(.mute)
-            }
+            if usesLevelKeys || SystemVolume.toggleMute() == nil { EventPoster.press(.mute) }
         case .playPause: EventPoster.press(.playPause)
         case .nextTrack: EventPoster.press(.next)
         case .previousTrack: EventPoster.press(.previous)
@@ -141,12 +131,6 @@ final class ActionPerformer: @unchecked Sendable {
             queue.async {
                 WindowPlacer.place(kind, processIdentifier: identifier, screens: screens)
             }
-        }
-    }
-
-    private func report(_ level: LevelIndicator.Level) {
-        DispatchQueue.main.async { [showLevel] in
-            MainActor.assumeIsolated { showLevel(level) }
         }
     }
 

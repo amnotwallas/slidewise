@@ -4,6 +4,7 @@ import SwiftUI
 struct EditorView: View {
     @Bindable var model: AppModel
     @State private var showsInspector = true
+    @State private var asksForPermission = false
 
     var body: some View {
         NavigationSplitView {
@@ -20,7 +21,6 @@ struct EditorView: View {
                 .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 24))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .animation(.snappy, value: model.hasAccessibility)
             .navigationTitle(model.selectedProfile?.displayName ?? "")
             .inspector(isPresented: $showsInspector) {
                 InspectorView(model: model)
@@ -30,6 +30,13 @@ struct EditorView: View {
         }
         .alert(item: $model.alert) {
             Alert(title: Text($0.title), message: Text($0.text))
+        }
+        .sheet(isPresented: $asksForPermission) {
+            PermissionView(model: model) { asksForPermission = false }
+        }
+        .onAppear { asksForPermission = !model.hasAccessibility }
+        .onChange(of: model.hasAccessibility) { _, isAllowed in
+            if isAllowed { asksForPermission = false }
         }
     }
 
@@ -99,34 +106,22 @@ extension Zone {
     }
 }
 
-/// Explains why gestures may not be working, and how to fix it.
+/// Explains why gestures are not working.
 private struct NoticeBar: View {
     let model: AppModel
 
     var body: some View {
         if model.trackpadStatus == .unavailable {
-            notice("No compatible trackpad was found. You can still edit your profiles.")
-        } else if !model.hasAccessibility {
-            notice(
-                "Media controls, tabs, shortcuts, clicks and windows need the Accessibility permission."
-            ) {
-                Button("Allow…") { model.requestAccessibility() }
+            VStack(spacing: 0) {
+                Label(
+                    "No compatible trackpad was found. You can still edit your profiles.",
+                    systemImage: "exclamationmark.triangle"
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                Divider()
             }
-        }
-    }
-
-    private func notice(
-        _ text: LocalizedStringKey, @ViewBuilder action: () -> some View = { EmptyView() }
-    ) -> some View {
-        VStack(spacing: 0) {
-            HStack {
-                Label(text, systemImage: "exclamationmark.triangle")
-                Spacer()
-                action()
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            Divider()
         }
     }
 }

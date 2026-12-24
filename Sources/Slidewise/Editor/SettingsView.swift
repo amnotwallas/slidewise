@@ -12,7 +12,6 @@ struct SettingsView: View {
                         if value != model.opensAtLogin { model.opensAtLogin = value }
                         opensAtLogin = model.opensAtLogin
                     }
-                Toggle("Show volume and brightness level", isOn: $model.preferences.showsLevelIndicator)
                 Toggle(
                     "Ignore touches while typing", isOn: $model.preferences.ignoresTouchesWhileTyping)
             }

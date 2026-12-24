@@ -13,7 +13,7 @@ Checked on December 24, 2026 with a MacBook Air (M4) and macOS 27.0.1. Update th
 | Volume and brightness change and return to the exact value | Direct calls on the Mac |
 | Drawing, selecting, moving, resizing, aligning and undoing in the editor, in whole millimeters | Mouse events sent to the view inside a test process |
 | Appearance in light, dark, English and Spanish | Views rendered to images |
-| All 176 strings are translated | `scripts/strings.py check` |
+| All 181 strings are translated | `scripts/strings.py check` |
 
 ## Not verified yet
 

@@ -39,7 +39,7 @@ scripts/extract-strings.sh | scripts/strings.py check
 
 ### Accessibility permission
 
-Volume, brightness and opening applications work without any permission, but only with it does macOS show its own volume and brightness notice; until then Slidewise shows a small indicator. Shortcuts, clicks, media keys, windows and holding the pointer still during a slide need **System Settings › Privacy & Security › Accessibility**.
+Volume, brightness and opening applications work without any permission, but only with it does macOS show its volume and brightness notice; until then the level changes without one. Shortcuts, clicks, media keys, windows and holding the pointer still during a slide need **System Settings › Privacy & Security › Accessibility**.
 
 Local builds have an ad hoc signature, so macOS treats each build as a different application. After rebuilding, remove Slidewise from that list and add it again. To avoid this, sign with your own certificate:
 

@@ -1,6 +1,7 @@
 @preconcurrency import CoreFoundation
 import CoreGraphics
 import Foundation
+import os
 
 /// An event tap that stays disabled except while a touch may need it.
 ///
@@ -13,6 +14,7 @@ final class EventTap: @unchecked Sendable {
     private let onInterruption: @Sendable () -> Void
     private var port: CFMachPort?
     private var runLoop: CFRunLoop?
+    private let isWanted = OSAllocatedUnfairLock(initialState: false)
 
     /// Fails without the Accessibility permission.
     init?(handler: @escaping Handler, onInterruption: @escaping @Sendable () -> Void) {
@@ -30,7 +32,7 @@ final class EventTap: @unchecked Sendable {
             let tap = Unmanaged<EventTap>.fromOpaque(context).takeUnretainedValue()
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                 // Stay disabled: the next touch arms it again if appropriate.
-                tap.onInterruption()
+                if tap.wasInterrupted { tap.onInterruption() }
                 return nil
             }
             guard let result = tap.handler(type, event) else { return nil }
@@ -60,8 +62,16 @@ final class EventTap: @unchecked Sendable {
         ready.wait()
     }
 
+    /// macOS also reports the times when the tap was disabled on purpose, which
+    /// must not cancel a gesture in progress such as a double tap.
+    private var wasInterrupted: Bool {
+        guard let port else { return false }
+        return isWanted.withLock { $0 } && !CGEvent.tapIsEnabled(tap: port)
+    }
+
     func setEnabled(_ enabled: Bool) {
         guard let port else { return }
+        isWanted.withLock { $0 = enabled }
         CGEvent.tapEnable(tap: port, enable: enabled)
     }
 
