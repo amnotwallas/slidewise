@@ -28,10 +28,13 @@ log stream --level debug --predicate 'subsystem == "dev.slidewise.Slidewise"'
 - [ ] The cursor stays still during a slide and moves normally right after it
 - [ ] Top edge switches tabs in Safari
 - [ ] Bottom zones, once enabled, produce left and right clicks, both pressing and with Tap to Click
-- [ ] Tap, double tap, long press and swipes
+- [x] Double tap
+- [ ] Tap, long press and swipes
 - [ ] Slides with two fingers do not scroll the content
 - [ ] Haptic feedback is felt
-- [ ] Shortcuts, media keys and window placement
+- [x] Next track, with Spotify
+- [ ] The other media keys, shortcuts and window placement
+- [ ] The permission survives a rebuild signed with the local certificate
 - [ ] Two-finger scroll, zoom, Mission Control, spaces and Notification Center still work
 - [ ] Normal use for a day without accidental gestures
 - [ ] Gestures keep working after sleep
