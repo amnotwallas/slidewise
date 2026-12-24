@@ -1,14 +1,15 @@
 #!/bin/bash
-# Builds dist/Slidewise.app, signed with SIGN_IDENTITY if it is set, else with the
-# certificate of create-signing-identity.sh if it exists, else ad hoc. With a
-# certificate, macOS keeps the Accessibility permission across builds.
+# Builds dist/Slidewise.app, or the path given. It is signed with SIGN_IDENTITY
+# if it is set, else with the certificate of create-signing-identity.sh if it
+# exists, else ad hoc. With a certificate, macOS keeps the Accessibility
+# permission across builds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 scripts/build-engine.sh
 swift build -c release --product Slidewise
 
-app=dist/Slidewise.app
+app=${1:-dist/Slidewise.app}
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Slidewise" "$app/Contents/MacOS/"
