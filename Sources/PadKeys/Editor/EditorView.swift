@@ -12,12 +12,15 @@ struct EditorView: View {
         } detail: {
             VStack(spacing: 0) {
                 NoticeBar(model: model)
-                TrackpadCanvas(model: model)
-                    .padding(24)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Divider()
-                StatusBar(model: model)
+                VStack(spacing: 20) {
+                    TrackpadCanvas(model: model)
+                        .frame(maxWidth: 860, maxHeight: .infinity)
+                    CanvasBar(model: model)
+                }
+                .padding(EdgeInsets(top: 20, leading: 28, bottom: 20, trailing: 28))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .animation(.snappy, value: model.hasAccessibility)
             .navigationTitle(model.selectedProfile?.displayName ?? "")
             .inspector(isPresented: $showsInspector) {
                 InspectorView(model: model)
@@ -44,21 +47,6 @@ struct EditorView: View {
                 Label("Add Zone", systemImage: "plus")
             }
             .help("Add a virtual button or a slider")
-
-            Toggle(isOn: $model.preferences.showsGrid) {
-                Label("Show Grid", systemImage: "grid")
-            }
-            .help("Show or hide the grid")
-
-            Toggle(isOn: $model.preferences.snapsZones) {
-                Label("Align Automatically", systemImage: "align.horizontal.left")
-            }
-            .help("Align zones with each other and with the edges")
-
-            Toggle(isOn: $model.isTesting) {
-                Label("Test", systemImage: "hand.point.up.left")
-            }
-            .help("Show your fingers and recognized gestures without performing actions")
 
             Toggle(isOn: $model.isPaused) {
                 Label("Pause Gestures", systemImage: "pause")
@@ -120,27 +108,60 @@ private struct NoticeBar: View {
     }
 }
 
-private struct StatusBar: View {
-    let model: AppModel
+/// Floating controls of the canvas, and what was recognized while testing.
+private struct CanvasBar: View {
+    @Bindable var model: AppModel
 
     var body: some View {
-        HStack {
+        HStack(spacing: 10) {
             if model.isTesting {
-                Text("Fingers: \(model.contacts.count)").monospacedDigit()
-                Spacer()
-                Text(model.lastRecognized ?? String(localized: "Touch the trackpad to try a gesture"))
-            } else if model.isPaused {
-                Text("Gestures paused")
-                Spacer()
+                Text("Fingers: \(model.contacts.count)")
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .foregroundStyle(.secondary)
+                Divider().frame(height: 16)
+                HStack(spacing: 6) {
+                    if model.lastRecognized != nil {
+                        Image(systemName: model.lastRecognizedKind.symbol)
+                            .foregroundStyle(model.lastRecognizedKind.color)
+                            .symbolEffect(.bounce, value: model.recognitionCount)
+                    }
+                    Text(
+                        model.lastRecognized
+                            ?? String(localized: "Touch the trackpad to try a gesture"))
+                }
+                .frame(minWidth: 220)
             } else {
-                Text("Hold Command while dragging to place zones freely.")
-                Spacer()
+                Toggle(isOn: $model.preferences.showsGrid) {
+                    Label("Show Grid", systemImage: "grid")
+                }
+                .help("Show or hide a grid of 5 millimeters")
+                Toggle(isOn: $model.preferences.snapsZones) {
+                    Label("Align Automatically", systemImage: "align.horizontal.left")
+                }
+                .help("Align zones while dragging. Hold Command to place them freely.")
             }
+            Divider().frame(height: 16)
+            Button {
+                withAnimation(.snappy) { model.isTesting.toggle() }
+            } label: {
+                Label(
+                    model.isTesting ? "Done" : "Test",
+                    systemImage: model.isTesting ? "checkmark" : "hand.point.up.left.fill"
+                )
+                .labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .help("Show your fingers and recognized gestures without performing actions")
         }
-        .font(.callout)
-        .foregroundStyle(.secondary)
+        .toggleStyle(.button)
+        .labelStyle(.iconOnly)
         .lineLimit(1)
-        .padding(.horizontal, 16)
-        .frame(height: 28)
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+        .frame(height: 42)
+        .background(GlassBackground(cornerRadius: 21))
+        .fixedSize()
     }
 }

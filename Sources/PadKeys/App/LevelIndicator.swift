@@ -1,7 +1,9 @@
 import AppKit
+import PadKeysCore
 import SwiftUI
 
-/// A small, click-through panel that shows the level being changed.
+/// A small, click-through panel that shows the level being changed. Only used
+/// without the Accessibility permission; with it, macOS shows its own notice.
 @MainActor
 final class LevelIndicator {
     enum Level: Equatable, Sendable {
@@ -32,7 +34,7 @@ final class LevelIndicator {
 
     private func makePanel() -> NSPanel {
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 220, height: 44),
+            contentRect: NSRect(x: 0, y: 0, width: 260, height: 48),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.level = .statusBar
         panel.isOpaque = false
@@ -62,17 +64,36 @@ struct LevelView: View {
         }
     }
 
+    private var kind: Action.Kind {
+        if case .brightness = level { .brightness } else { .volume }
+    }
+
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol).frame(width: 22)
-            ProgressView(value: value).progressViewStyle(.linear)
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(kind.color)
+                .frame(width: 22)
+            Capsule()
+                .fill(.quaternary)
+                .overlay(alignment: .leading) {
+                    GeometryReader { geometry in
+                        Capsule().fill(kind.color)
+                            .frame(width: max(geometry.size.width * value, 6))
+                    }
+                }
+                .frame(height: 6)
+            Text(value.formatted(.percent.precision(.fractionLength(0))))
+                .font(.callout.weight(.medium))
+                .monospacedDigit()
+                .frame(width: 42, alignment: .trailing)
         }
-        .padding(.horizontal, 16)
-        .frame(width: 220, height: 44)
-        .background(.regularMaterial, in: Capsule())
+        .animation(.snappy(duration: 0.15), value: value)
+        .padding(.horizontal, 18)
+        .frame(width: 260, height: 48)
+        .background(GlassBackground(cornerRadius: 24, blending: .behindWindow))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            symbol == "sun.max.fill" ? Text("Brightness") : Text("Volume"))
+        .accessibilityLabel(kind.title)
         .accessibilityValue(value.formatted(.percent.precision(.fractionLength(0))))
     }
 }

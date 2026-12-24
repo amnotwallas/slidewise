@@ -218,6 +218,21 @@ private func temporaryStore() -> ConfigurationStore {
         #expect(abs(guides.x! - 0.3) < 1e-9 && abs(guides.y! - 0.7) < 1e-9)
     }
 
+    @Test func theGridIsUsedOnlyWithoutACloserNeighbor() {
+        let free = ZoneFrame(x: 0.612, y: 0.33, width: 0.1, height: 0.1)
+        let (aligned, guides) = Snapping.move(
+            free, others: [other], tolerance: (0.015, 0.015), grid: (0.05, 0.05))
+        #expect(abs(aligned.x - 0.6) < 1e-9 && abs(aligned.y - 0.33) < 1e-9)
+        #expect(guides == Snapping.Guides())
+        let (neighbor, _) = Snapping.move(
+            frame, others: [other], tolerance: (0.02, 0.02), grid: (0.32, 0.32))
+        #expect(abs(neighbor.x - 0.3) < 1e-9)
+        let (resized, _) = Snapping.resize(
+            free, edges: .right, dx: 0.085, dy: 0, others: [], tolerance: (0.015, 0.015),
+            grid: (0.05, 0.05))
+        #expect(abs(resized.maxX - 0.8) < 1e-9)
+    }
+
     @Test func resizingRespectsTheMinimumSize() {
         let (small, _) = Snapping.resize(
             frame, edges: .right, dx: -5, dy: 0, others: [], tolerance: nil)

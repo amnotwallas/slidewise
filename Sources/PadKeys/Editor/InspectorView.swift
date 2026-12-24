@@ -56,6 +56,17 @@ private struct ZoneInspector: View {
 
     var body: some View {
         Form {
+            Section {
+                HStack(spacing: 10) {
+                    ActionTile(kind: zone.action.kind, size: 34)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(zone.displayName).font(.headline)
+                        Text(zone.gesture.title).font(.callout).foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                }
+                .animation(.snappy, value: zone.action.kind)
+            }
             issues
             Section("Zone") {
                 TextField("Name", text: bind(\.name, key: "name"), prompt: Text(zone.action.title))
@@ -119,7 +130,7 @@ private struct ZoneInspector: View {
                 }
             }
             if zone.gesture.moves {
-                LabeledContent("Sensitivity") {
+                LabeledContent {
                     Slider(
                         value: Binding(
                             get: { log2(zone.sensitivity) },
@@ -132,10 +143,17 @@ private struct ZoneInspector: View {
                         Text("Sensitivity")
                     }
                     .labelsHidden()
-                    .accessibilityValue(zone.sensitivity.formatted(.percent.precision(.fractionLength(0))))
+                    .accessibilityValue(sensitivity)
+                } label: {
+                    Text("Sensitivity")
+                    Text(sensitivity).monospacedDigit()
                 }
             }
         }
+    }
+
+    private var sensitivity: String {
+        zone.sensitivity.formatted(.percent.precision(.fractionLength(0)))
     }
 
     /// Changing the gesture may leave the action without meaning.

@@ -91,12 +91,12 @@
         }
       }
     },
-    "Align zones with each other and with the edges" : {
+    "Align zones while dragging. Hold Command to place them freely." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alinear las zonas entre sí y con los bordes"
+            "value" : "Alinear las zonas al arrastrarlas. Mantén presionada Comando para colocarlas libremente."
           }
         }
       }
@@ -301,6 +301,16 @@
         }
       }
     },
+    "Done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
     "Double Tap" : {
       "localizations" : {
         "es" : {
@@ -497,16 +507,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocultar PadKeys"
-          }
-        }
-      }
-    },
-    "Hold Command while dragging to place zones freely." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mantén presionada Comando al arrastrar para colocar las zonas libremente."
           }
         }
       }
@@ -1161,12 +1161,12 @@
         }
       }
     },
-    "Show or hide the grid" : {
+    "Show or hide a grid of 5 millimeters" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrar u ocultar la cuadrícula"
+            "value" : "Mostrar u ocultar una cuadrícula de 5 milímetros"
           }
         }
       }

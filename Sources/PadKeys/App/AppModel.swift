@@ -30,6 +30,12 @@ final class AppModel {
     private(set) var contacts: [TouchContact] = []
     private(set) var activeZoneID: Zone.ID?
     private(set) var lastRecognized: String?
+    /// Color of the last recognized zone.
+    private(set) var lastRecognizedKind = Action.Kind.none
+    /// Grows with every recognized step; its changes drive the animations.
+    private(set) var recognitionCount = 0
+    /// Steps of the current slide, positive up or right.
+    private(set) var slideSteps = 0
 
     struct AlertMessage: Identifiable {
         let id = UUID()
@@ -262,16 +268,23 @@ final class AppModel {
         for event in snapshot.events {
             highlightTask?.cancel()
             switch event {
-            case .slideBegan(let zone): activeZoneID = zone.id
+            case .slideBegan(let zone):
+                activeZoneID = zone.id
+                slideSteps = 0
             case .slideStepped(let zone, let steps):
                 let isForward = steps > 0
                 let action =
                     isForward || zone.action.isBidirectional ? zone.action : zone.reverseAction
                 lastRecognized = "\(action.title) \(zone.gesture.arrow(isForward: isForward))"
+                lastRecognizedKind = action.kind
+                slideSteps += steps
+                if !action.isContinuous { recognitionCount += 1 }
             case .slideEnded: activeZoneID = nil
             case .triggered(let zone):
                 activeZoneID = zone.id
                 lastRecognized = "\(zone.gesture.title): \(zone.action.title)"
+                lastRecognizedKind = zone.action.kind
+                recognitionCount += 1
                 highlightTask = Task {
                     try? await Task.sleep(for: .milliseconds(400))
                     if !Task.isCancelled { activeZoneID = nil }
