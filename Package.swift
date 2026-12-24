@@ -19,5 +19,6 @@ let package = Package(
         .target(name: "LinderoCore", dependencies: ["CLinderoEngine"]),
         .executableTarget(name: "Lindero", dependencies: ["LinderoCore", "CMultitouch"]),
         .testTarget(name: "LinderoCoreTests", dependencies: ["LinderoCore"]),
+        .testTarget(name: "LinderoTests", dependencies: ["Lindero"]),
     ]
 )

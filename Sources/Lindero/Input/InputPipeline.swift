@@ -34,6 +34,7 @@ final class InputPipeline: @unchecked Sendable {
 
     private let lock = NSLock()
     private let perform: Performer
+    private let modifiers: @Sendable () -> Modifiers
     private let timers = DispatchQueue(label: "dev.lindero.timers", qos: .userInteractive)
 
     // Protected by `lock`.
@@ -54,7 +55,16 @@ final class InputPipeline: @unchecked Sendable {
     private var ignoresTyping = true
     private var observer: (@Sendable (TouchSnapshot) -> Void)?
 
-    init(perform: @escaping Performer) { self.perform = perform }
+    /// `modifiers` reads the keys held down; tests replace it.
+    init(
+        modifiers: @escaping @Sendable () -> Modifiers = {
+            Modifiers(CGEventSource.flagsState(.combinedSessionState))
+        },
+        perform: @escaping Performer
+    ) {
+        self.modifiers = modifiers
+        self.perform = perform
+    }
 
     // MARK: Setup
 
@@ -108,7 +118,7 @@ final class InputPipeline: @unchecked Sendable {
                 && CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown)
                     < Self.typingGuard
             return engine.frame(
-                time: now, contacts: contacts, modifiers: Modifiers(Self.currentFlags),
+                time: now, contacts: contacts, modifiers: modifiers(),
                 isSuppressed: isTyping)
         }
     }
@@ -315,10 +325,6 @@ final class InputPipeline: @unchecked Sendable {
     // MARK: Helpers
 
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
-
-    private static var currentFlags: CGEventFlags {
-        CGEventSource.flagsState(.combinedSessionState)
-    }
 }
 
 extension Modifiers {

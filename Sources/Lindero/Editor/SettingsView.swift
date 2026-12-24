@@ -29,6 +29,8 @@ struct SettingsView: View {
                     "Needed for shortcuts, clicks, media keys and windows, and to hold the pointer still during a slide. Volume, brightness and opening applications work without it."
                 )
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .formStyle(.grouped)

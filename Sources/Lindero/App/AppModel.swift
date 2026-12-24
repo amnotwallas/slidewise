@@ -196,6 +196,7 @@ final class AppModel {
     // MARK: Applying
 
     private func applyConfiguration() {
+        guard pipeline != nil else { return }
         // Test mode needs contacts even while gestures are paused.
         if isPaused && !isTesting { stopTrackpad() } else { startTrackpad() }
         applyZones()
@@ -249,7 +250,7 @@ final class AppModel {
                 MainActor.assumeIsolated { self?.display(snapshot) }
             }
         }
-        pipeline.setObserver(isTesting ? observer : nil)
+        pipeline?.setObserver(isTesting ? observer : nil)
         applyConfiguration()
     }
 

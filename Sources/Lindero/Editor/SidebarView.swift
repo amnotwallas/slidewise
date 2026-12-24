@@ -87,6 +87,7 @@ struct SidebarView: View {
                 Label("Add Profile", systemImage: "plus").labelStyle(.iconOnly)
             }
             .menuIndicator(.hidden)
+            .fixedSize()
             .help("Add a profile for an application")
 
             Spacer()
@@ -98,10 +99,10 @@ struct SidebarView: View {
                 Label("Import or Export", systemImage: "ellipsis.circle").labelStyle(.iconOnly)
             }
             .menuIndicator(.hidden)
+            .fixedSize()
             .help("Import or export profiles")
         }
         .menuStyle(.borderlessButton)
-        .fixedSize(horizontal: false, vertical: true)
         .padding(10)
     }
 

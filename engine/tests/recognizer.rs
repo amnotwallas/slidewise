@@ -140,6 +140,16 @@ fn slide_up_steps_forward_and_captures_until_lift() {
 }
 
 #[test]
+fn fast_slides_are_recognized() {
+    // 0.5 of the height in 48 ms, about 770 mm/s.
+    let mut s = Sim::new(&[zone(1, LEFT, Gesture::SlideVertical)]);
+    s.down(1, 0.03, 0.8);
+    s.drag(0.0, -0.5, 6);
+    assert_eq!(s.events.first(), Some(&Event::SlideBegan { zone: 1 }));
+    assert!(s.last.capturing);
+}
+
+#[test]
 fn slide_down_steps_backward_and_right_steps_forward() {
     let mut s = Sim::new(&[
         zone(1, LEFT, Gesture::SlideVertical),

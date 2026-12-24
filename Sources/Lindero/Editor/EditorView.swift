@@ -13,7 +13,7 @@ struct EditorView: View {
             VStack(spacing: 0) {
                 NoticeBar(model: model)
                 TrackpadCanvas(model: model)
-                    .padding(32)
+                    .padding(24)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Divider()
                 StatusBar(model: model)

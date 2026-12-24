@@ -309,7 +309,9 @@ impl Recognizer {
         let (dx, dy) = surface.delta_mm(origin, current);
         let travel = dx.hypot(dy);
 
-        if travel >= ACTIVATION_MM && time - started >= MIN_SLIDE_S {
+        // Fast slides cover a lot in few frames: decide nothing before that time.
+        let is_settled = time - started >= MIN_SLIDE_S;
+        if travel >= ACTIVATION_MM && is_settled {
             if let Some(zone) = self.best(&fingers, |z| {
                 z.gesture.moves() && follows(z.gesture, dx, dy) && self.travelled_enough(z, dx, dy)
             }) {
@@ -331,7 +333,7 @@ impl Recognizer {
                 return;
             }
         }
-        if travel >= GIVE_UP_MM {
+        if travel >= GIVE_UP_MM && is_settled {
             let swipe_possible = self
                 .best(&fingers, |z| z.gesture.is_swipe() && follows(z.gesture, dx, dy))
                 .is_some();
