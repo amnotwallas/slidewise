@@ -1,4 +1,4 @@
-//! C interface. Mirrors `Sources/CLinderoEngine/include/lindero_engine.h`.
+//! C interface. Mirrors `Sources/CPadKeysEngine/include/padkeys_engine.h`.
 //!
 //! Every entry point contains panics. After one, the engine is marked as failed
 //! and answers "let everything through" until it is recreated.
@@ -15,7 +15,7 @@ pub const MAX_EVENTS: usize = 4;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct LNZone {
+pub struct PKZone {
     pub id: u32,
     pub x: f32,
     pub y: f32,
@@ -29,7 +29,7 @@ pub struct LNZone {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct LNContact {
+pub struct PKContact {
     pub id: i32,
     pub x: f32,
     pub y: f32,
@@ -38,7 +38,7 @@ pub struct LNContact {
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub struct LNEvent {
+pub struct PKEvent {
     /// 0 slide began, 1 slide stepped, 2 slide ended, 3 triggered.
     pub kind: u8,
     pub zone: u32,
@@ -47,42 +47,42 @@ pub struct LNEvent {
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub struct LNOutput {
-    pub events: [LNEvent; MAX_EVENTS],
+pub struct PKOutput {
+    pub events: [PKEvent; MAX_EVENTS],
     pub event_count: u32,
     pub armed: bool,
     pub capturing: bool,
     pub failed: bool,
-    /// Zero when no call to `ln_engine_tick` is needed.
+    /// Zero when no call to `pk_engine_tick` is needed.
     pub deadline: f64,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
-pub struct LNButtonResult {
+pub struct PKButtonResult {
     /// 0 pass, 1 swallow, 2 trigger.
     pub decision: u8,
     pub zone: u32,
-    pub output: LNOutput,
+    pub output: PKOutput,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct LNIssue {
+pub struct PKIssue {
     pub kind: u8,
     pub zone: u32,
     pub other: u32,
     pub has_other: bool,
 }
 
-pub struct LNEngine {
+pub struct PKEngine {
     recognizer: Recognizer,
     failed: bool,
 }
 
-impl From<Output> for LNOutput {
+impl From<Output> for PKOutput {
     fn from(output: Output) -> Self {
-        let mut raw = LNOutput {
+        let mut raw = PKOutput {
             armed: output.armed,
             capturing: output.capturing,
             deadline: output.deadline.unwrap_or(0.0),
@@ -90,10 +90,10 @@ impl From<Output> for LNOutput {
         };
         for (slot, event) in raw.events.iter_mut().zip(&output.events) {
             *slot = match *event {
-                Event::SlideBegan { zone } => LNEvent { kind: 0, zone, steps: 0 },
-                Event::SlideStepped { zone, steps } => LNEvent { kind: 1, zone, steps },
-                Event::SlideEnded { zone } => LNEvent { kind: 2, zone, steps: 0 },
-                Event::Triggered { zone } => LNEvent { kind: 3, zone, steps: 0 },
+                Event::SlideBegan { zone } => PKEvent { kind: 0, zone, steps: 0 },
+                Event::SlideStepped { zone, steps } => PKEvent { kind: 1, zone, steps },
+                Event::SlideEnded { zone } => PKEvent { kind: 2, zone, steps: 0 },
+                Event::Triggered { zone } => PKEvent { kind: 3, zone, steps: 0 },
             };
         }
         raw.event_count = output.events.len().min(MAX_EVENTS) as u32;
@@ -104,9 +104,9 @@ impl From<Output> for LNOutput {
 /// Runs `body` unless the engine is missing or has failed before.
 ///
 /// # Safety
-/// `engine` must be null or a live pointer from `ln_engine_new`.
+/// `engine` must be null or a live pointer from `pk_engine_new`.
 unsafe fn guarded<T: Default>(
-    engine: *mut LNEngine,
+    engine: *mut PKEngine,
     body: impl FnOnce(&mut Recognizer) -> T,
 ) -> Option<T> {
     let engine = unsafe { engine.as_mut() }?;
@@ -122,8 +122,8 @@ unsafe fn guarded<T: Default>(
     }
 }
 
-fn failed_output() -> LNOutput {
-    LNOutput {
+fn failed_output() -> PKOutput {
+    PKOutput {
         failed: true,
         ..Default::default()
     }
@@ -139,7 +139,7 @@ unsafe fn view<'a, T>(items: *const T, count: usize) -> &'a [T] {
     }
 }
 
-fn convert_zones(raw: &[LNZone]) -> Vec<Zone> {
+fn convert_zones(raw: &[PKZone]) -> Vec<Zone> {
     raw.iter()
         .filter_map(|z| {
             Some(Zone {
@@ -155,17 +155,17 @@ fn convert_zones(raw: &[LNZone]) -> Vec<Zone> {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn ln_engine_new(width_mm: f32, height_mm: f32) -> *mut LNEngine {
-    Box::into_raw(Box::new(LNEngine {
+pub extern "C" fn pk_engine_new(width_mm: f32, height_mm: f32) -> *mut PKEngine {
+    Box::into_raw(Box::new(PKEngine {
         recognizer: Recognizer::new(Surface { width_mm, height_mm }),
         failed: false,
     }))
 }
 
 /// # Safety
-/// `engine` must be null or a pointer from `ln_engine_new` not freed before.
+/// `engine` must be null or a pointer from `pk_engine_new` not freed before.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ln_engine_free(engine: *mut LNEngine) {
+pub unsafe extern "C" fn pk_engine_free(engine: *mut PKEngine) {
     if !engine.is_null() {
         drop(unsafe { Box::from_raw(engine) });
     }
@@ -174,11 +174,11 @@ pub unsafe extern "C" fn ln_engine_free(engine: *mut LNEngine) {
 /// # Safety
 /// `engine` must be live and `zones` must point to `count` values.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ln_engine_set_zones(
-    engine: *mut LNEngine,
-    zones: *const LNZone,
+pub unsafe extern "C" fn pk_engine_set_zones(
+    engine: *mut PKEngine,
+    zones: *const PKZone,
     count: usize,
-) -> LNOutput {
+) -> PKOutput {
     let zones = unsafe { view(zones, count) };
     unsafe { guarded(engine, |r| r.set_zones(convert_zones(zones)).into()) }
         .unwrap_or_else(failed_output)
@@ -187,14 +187,14 @@ pub unsafe extern "C" fn ln_engine_set_zones(
 /// # Safety
 /// `engine` must be live and `contacts` must point to `count` values.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ln_engine_frame(
-    engine: *mut LNEngine,
+pub unsafe extern "C" fn pk_engine_frame(
+    engine: *mut PKEngine,
     time: f64,
-    contacts: *const LNContact,
+    contacts: *const PKContact,
     count: usize,
     modifiers: u32,
     suppressed: bool,
-) -> LNOutput {
+) -> PKOutput {
     let raw = unsafe { view(contacts, count) };
     let body = |r: &mut Recognizer| {
         let contacts: Vec<Contact> = raw
@@ -213,25 +213,25 @@ pub unsafe extern "C" fn ln_engine_frame(
 /// # Safety
 /// `engine` must be null or live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ln_engine_tick(engine: *mut LNEngine, time: f64) -> LNOutput {
+pub unsafe extern "C" fn pk_engine_tick(engine: *mut PKEngine, time: f64) -> PKOutput {
     unsafe { guarded(engine, |r| r.tick(time).into()) }.unwrap_or_else(failed_output)
 }
 
 /// # Safety
 /// `engine` must be null or live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ln_engine_reset(engine: *mut LNEngine) -> LNOutput {
+pub unsafe extern "C" fn pk_engine_reset(engine: *mut PKEngine) -> PKOutput {
     unsafe { guarded(engine, |r| r.reset().into()) }.unwrap_or_else(failed_output)
 }
 
 /// # Safety
 /// `engine` must be null or live.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ln_engine_button_down(
-    engine: *mut LNEngine,
+pub unsafe extern "C" fn pk_engine_button_down(
+    engine: *mut PKEngine,
     time: f64,
     modifiers: u32,
-) -> LNButtonResult {
+) -> PKButtonResult {
     let body = |r: &mut Recognizer| {
         let (decision, output) = r.button_down(time, modifiers);
         let (decision, zone) = match decision {
@@ -239,9 +239,9 @@ pub unsafe extern "C" fn ln_engine_button_down(
             ButtonDecision::Swallow => (1, 0),
             ButtonDecision::Trigger { zone } => (2, zone),
         };
-        LNButtonResult { decision, zone, output: output.into() }
+        PKButtonResult { decision, zone, output: output.into() }
     };
-    unsafe { guarded(engine, body) }.unwrap_or_else(|| LNButtonResult {
+    unsafe { guarded(engine, body) }.unwrap_or_else(|| PKButtonResult {
         output: failed_output(),
         ..Default::default()
     })
@@ -252,13 +252,13 @@ pub unsafe extern "C" fn ln_engine_button_down(
 /// # Safety
 /// `zones` must point to `count` values and `issues` to `capacity` slots.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn ln_validate(
-    zones: *const LNZone,
+pub unsafe extern "C" fn pk_validate(
+    zones: *const PKZone,
     count: usize,
     native_gestures: u32,
     width_mm: f32,
     height_mm: f32,
-    issues: *mut LNIssue,
+    issues: *mut PKIssue,
     capacity: usize,
 ) -> usize {
     let raw = unsafe { view(zones, count) };
@@ -271,7 +271,7 @@ pub unsafe extern "C" fn ln_validate(
     }
     let written = found.len().min(capacity);
     for (index, issue) in found.iter().take(written).enumerate() {
-        let raw = LNIssue {
+        let raw = PKIssue {
             kind: issue.kind as u8,
             zone: issue.zone,
             other: issue.other.unwrap_or(0),
@@ -288,29 +288,29 @@ mod tests {
 
     #[test]
     fn a_panic_is_contained_and_leaves_the_engine_passive() {
-        let engine = ln_engine_new(120.0, 74.0);
+        let engine = pk_engine_new(120.0, 74.0);
         let result = unsafe { guarded::<()>(engine, |_| panic!("expected by this test")) };
         assert!(result.is_none());
 
-        let contact = LNContact { id: 1, x: 0.01, y: 0.5, size_mm: 8.0 };
-        let output = unsafe { ln_engine_frame(engine, 1.0, &contact, 1, 0, false) };
+        let contact = PKContact { id: 1, x: 0.01, y: 0.5, size_mm: 8.0 };
+        let output = unsafe { pk_engine_frame(engine, 1.0, &contact, 1, 0, false) };
         assert!(output.failed);
         assert!(!output.armed && !output.capturing);
         assert_eq!(output.event_count, 0);
-        let button = unsafe { ln_engine_button_down(engine, 1.0, 0) };
+        let button = unsafe { pk_engine_button_down(engine, 1.0, 0) };
         assert_eq!(button.decision, 0);
-        unsafe { ln_engine_free(engine) };
+        unsafe { pk_engine_free(engine) };
     }
 
     #[test]
     fn null_arguments_are_safe() {
         unsafe {
             let null = std::ptr::null_mut();
-            assert!(ln_engine_frame(null, 1.0, std::ptr::null(), 3, 0, false).failed);
-            assert!(ln_engine_tick(null, 1.0).failed);
-            ln_engine_free(null);
+            assert!(pk_engine_frame(null, 1.0, std::ptr::null(), 3, 0, false).failed);
+            assert!(pk_engine_tick(null, 1.0).failed);
+            pk_engine_free(null);
             assert_eq!(
-                ln_validate(std::ptr::null(), 0, 0, 120.0, 74.0, std::ptr::null_mut(), 0),
+                pk_validate(std::ptr::null(), 0, 0, 120.0, 74.0, std::ptr::null_mut(), 0),
                 0
             );
         }
@@ -318,7 +318,7 @@ mod tests {
 
     #[test]
     fn unknown_gestures_are_dropped() {
-        let raw = LNZone {
+        let raw = PKZone {
             id: 1, x: 0.0, y: 0.0, width: 1.0, height: 1.0,
             step: 0.1, modifiers: 0, gesture: 200, fingers: 1,
         };

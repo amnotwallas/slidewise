@@ -1,8 +1,6 @@
-# Lindero
+# PadKeys
 
-Lindero adds configurable zones to the Mac trackpad. Slide along an edge to change the brightness or the volume, or place virtual buttons that press shortcuts, open applications and arrange windows. It complements the gestures of macOS and never changes system preferences.
-
-*Lindero* is Spanish for the boundary of a piece of land.
+PadKeys adds configurable zones to the Mac trackpad. Slide along an edge to change the brightness or the volume, or place virtual buttons that press shortcuts, open applications and arrange windows. It complements the gestures of macOS and never changes system preferences.
 
 > **Status: early development.** Read [what has been verified](docs/TESTING.md) before relying on it.
 
@@ -26,7 +24,7 @@ The default profile uses the left edge for brightness, the right edge for volume
 
 ```sh
 scripts/build-app.sh
-open dist/Lindero.app
+open dist/PadKeys.app
 ```
 
 Run the tests with:
@@ -41,7 +39,7 @@ scripts/extract-strings.sh | scripts/strings.py check
 
 Volume, brightness and opening applications work without any permission. Shortcuts, clicks, media keys, windows and holding the pointer still during a slide need **System Settings › Privacy & Security › Accessibility**.
 
-Local builds have an ad hoc signature, so macOS treats each build as a different application. After rebuilding, remove Lindero from that list and add it again. To avoid this, sign with your own certificate:
+Local builds have an ad hoc signature, so macOS treats each build as a different application. After rebuilding, remove PadKeys from that list and add it again. To avoid this, sign with your own certificate:
 
 ```sh
 SIGN_IDENTITY="Apple Development: …" scripts/build-app.sh
@@ -58,10 +56,10 @@ event tap ◀─ pointer and buttons ──┘    └─ recognized gestures ─
 | Path | Contents |
 | --- | --- |
 | `engine/` | Gesture recognition, zone resolution and conflict checks in Rust, without dependencies |
-| `Sources/CLinderoEngine` | The C interface between Swift and Rust |
+| `Sources/CPadKeysEngine` | The C interface between Swift and Rust |
 | `Sources/CMultitouch` | Data layouts of the private framework |
-| `Sources/LinderoCore` | Configuration, versioned JSON files and alignment |
-| `Sources/Lindero` | The application: input, actions and editor |
+| `Sources/PadKeysCore` | Configuration, versioned JSON files and alignment |
+| `Sources/PadKeys` | The application: input, actions and editor |
 | `prototypes/contact-probe` | The program used to check the feasibility of contact capture |
 
 ### Safety
@@ -77,11 +75,11 @@ Input always wins over features:
 
 ### Private APIs
 
-macOS has no public API for trackpad contacts outside of an application's own windows. Lindero uses `MultitouchSupport`, and `DisplayServices` for brightness. Both are private: a macOS update can break them, and they rule out the Mac App Store. See [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
+macOS has no public API for trackpad contacts outside of an application's own windows. PadKeys uses `MultitouchSupport`, and `DisplayServices` for brightness. Both are private: a macOS update can break them, and they rule out the Mac App Store. See [docs/FEASIBILITY.md](docs/FEASIBILITY.md).
 
 ## Configuration
 
-The configuration is stored in `~/Library/Application Support/Lindero/configuration.json`. Coordinates go from 0 to 1 with the origin at the top left, so profiles do not depend on the size of the trackpad. A file that is damaged or comes from a newer version is kept as a backup and never overwritten silently.
+The configuration is stored in `~/Library/Application Support/PadKeys/configuration.json`. Coordinates go from 0 to 1 with the origin at the top left, so profiles do not depend on the size of the trackpad. A file that is damaged or comes from a newer version is kept as a backup and never overwritten silently.
 
 ## Adding a language
 
@@ -96,7 +94,7 @@ Add the translations to `Resources/Localizable.xcstrings`, with Xcode or a text 
 
 ## Credits
 
-Lindero has no third-party dependencies and includes no third-party code. These projects were studied as references for the concept and the interface: [Brink](https://zerowing.in/brink/), [Subsurface](https://github.com/mrkai77/Subsurface), [Loop](https://github.com/mrkai77/Loop) and [BetterTouchTool](https://folivora.ai). The layout of contact data builds on what the macOS community has documented about `MultitouchSupport` over the years.
+PadKeys has no third-party dependencies and includes no third-party code. These projects were studied as references for the concept and the interface: [Brink](https://zerowing.in/brink/), [Subsurface](https://github.com/mrkai77/Subsurface), [Loop](https://github.com/mrkai77/Loop) and [BetterTouchTool](https://folivora.ai). The layout of contact data builds on what the macOS community has documented about `MultitouchSupport` over the years.
 
 ## License
 

@@ -20,7 +20,7 @@ Checked on December 24, 2026 with a MacBook Air (M4) and macOS 27.0.1. Update th
 These need fingers on the trackpad, and most of them the Accessibility permission. Follow the log while testing:
 
 ```sh
-log stream --level debug --predicate 'subsystem == "dev.lindero.Lindero"'
+log stream --level debug --predicate 'subsystem == "dev.padkeys.PadKeys"'
 ```
 
 - [ ] Left edge changes the brightness and right edge the volume

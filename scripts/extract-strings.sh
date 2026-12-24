@@ -10,13 +10,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root=$PWD
 sources=()
-while IFS= read -r file; do sources+=("$root/$file"); done < <(find Sources/Lindero -name '*.swift')
+while IFS= read -r file; do sources+=("$root/$file"); done < <(find Sources/PadKeys -name '*.swift')
 
 cd "$work"
 swiftc -c -Onone -swift-version 6 -target arm64-apple-macosx14.0 \
-    -sdk "$(xcrun --show-sdk-path)" -module-name Lindero -I "$build/Modules" \
+    -sdk "$(xcrun --show-sdk-path)" -module-name PadKeys -I "$build/Modules" \
     -Xcc "-fmodule-map-file=$build/CMultitouch.build/module.modulemap" \
-    -Xcc "-fmodule-map-file=$build/CLinderoEngine.build/module.modulemap" \
+    -Xcc "-fmodule-map-file=$build/CPadKeysEngine.build/module.modulemap" \
     -emit-localized-strings -emit-localized-strings-path "$work" "${sources[@]}"
 /usr/bin/python3 - "$work" <<'PY'
 import glob, json, sys

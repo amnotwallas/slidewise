@@ -1,14 +1,14 @@
 [package]
-name = "lindero-engine"
+name = "padkeys-engine"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
 license = "MIT"
-description = "Zone-based trackpad gesture recognition for Lindero"
+description = "Zone-based trackpad gesture recognition for PadKeys"
 publish = false
 
 [lib]
-name = "lindero_engine"
+name = "padkeys_engine"
 crate-type = ["staticlib", "rlib"]
 
 [profile.release]

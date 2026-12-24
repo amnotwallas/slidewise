@@ -1,12 +1,12 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "About Lindero" : {
+    "About PadKeys" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Acerca de Lindero"
+            "value" : "Acerca de PadKeys"
           }
         }
       }
@@ -491,12 +491,12 @@
         }
       }
     },
-    "Hide Lindero" : {
+    "Hide PadKeys" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ocultar Lindero"
+            "value" : "Ocultar PadKeys"
           }
         }
       }
@@ -601,12 +601,12 @@
         }
       }
     },
-    "It was created with a newer version of Lindero." : {
+    "It was created with a newer version of PadKeys." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se creó con una versión más reciente de Lindero."
+            "value" : "Se creó con una versión más reciente de PadKeys."
           }
         }
       }
@@ -667,36 +667,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clic izquierdo"
-          }
-        }
-      }
-    },
-    "Lindero" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lindero"
-          }
-        }
-      }
-    },
-    "Lindero started with the default gestures. The previous file was kept as “%@”." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lindero inició con los gestos predeterminados. El archivo anterior se conservó como “%@”."
-          }
-        }
-      }
-    },
-    "Lindero, paused" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lindero, en pausa"
           }
         }
       }
@@ -911,6 +881,36 @@
         }
       }
     },
+    "PadKeys" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PadKeys"
+          }
+        }
+      }
+    },
+    "PadKeys started with the default gestures. The previous file was kept as “%@”." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PadKeys inició con los gestos predeterminados. El archivo anterior se conservó como “%@”."
+          }
+        }
+      }
+    },
+    "PadKeys, paused" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PadKeys, en pausa"
+          }
+        }
+      }
+    },
     "Paste" : {
       "localizations" : {
         "es" : {
@@ -991,12 +991,12 @@
         }
       }
     },
-    "Quit Lindero" : {
+    "Quit PadKeys" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salir de Lindero"
+            "value" : "Salir de PadKeys"
           }
         }
       }
@@ -1291,12 +1291,12 @@
         }
       }
     },
-    "The file is not a Lindero profile." : {
+    "The file is not a PadKeys profile." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El archivo no es un perfil de Lindero."
+            "value" : "El archivo no es un perfil de PadKeys."
           }
         }
       }
