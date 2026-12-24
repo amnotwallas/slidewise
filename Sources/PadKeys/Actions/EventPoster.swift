@@ -28,15 +28,20 @@ enum EventPoster {
         }
     }
 
-    static func press(_ key: MediaKey) {
-        for state in [0xA, 0xB] {
-            let event = NSEvent.otherEvent(
-                with: .systemDefined, location: .zero,
-                modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)), timestamp: 0,
-                windowNumber: 0, context: nil, subtype: 8,
-                data1: key.rawValue << 16 | state << 8, data2: -1)
-            post(event?.cgEvent)
-        }
+    /// With `isFine`, volume and brightness keys move a quarter of a step, as
+    /// they do on the keyboard with Shift and Option.
+    static func press(_ key: MediaKey, isFine: Bool = false) {
+        for isDown in [true, false] { post(event(key, isDown: isDown, isFine: isFine)?.cgEvent) }
+    }
+
+    static func event(_ key: MediaKey, isDown: Bool, isFine: Bool) -> NSEvent? {
+        let state = isDown ? 0xA : 0xB
+        var flags = NSEvent.ModifierFlags(rawValue: UInt(state << 8))
+        if isFine { flags.formUnion([.shift, .option]) }
+        return NSEvent.otherEvent(
+            with: .systemDefined, location: .zero, modifierFlags: flags, timestamp: 0,
+            windowNumber: 0, context: nil, subtype: 8,
+            data1: key.rawValue << 16 | state << 8, data2: -1)
     }
 
     static func click(_ button: CGMouseButton) {

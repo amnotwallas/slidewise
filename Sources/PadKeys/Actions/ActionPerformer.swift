@@ -8,14 +8,23 @@ final class ActionPerformer: @unchecked Sendable {
     private static let coarseStep: Float = 1 / 16
     /// More steps than this in one frame can only come from a glitch.
     private static let maximumRepeats = 4
+    private static let maximumFinePresses = 16
 
     private let queue = DispatchQueue(label: "dev.padkeys.actions", qos: .userInteractive)
     private let showLevel: @MainActor @Sendable (LevelIndicator.Level) -> Void
     // Only used on `queue`.
     private var stepsSinceFeedback = 0
+    private var usesLevelKeys = false
 
     init(showLevel: @escaping @MainActor @Sendable (LevelIndicator.Level) -> Void) {
         self.showLevel = showLevel
+    }
+
+    /// Whether levels change through the keyboard's own keys, which makes macOS
+    /// show its notice. Needs the Accessibility permission. Otherwise levels are
+    /// set directly and reported to `showLevel`.
+    func setUsesLevelKeys(_ value: Bool) {
+        queue.async { self.usesLevelKeys = value }
     }
 
     func perform(_ event: GestureEvent) {
@@ -58,18 +67,32 @@ final class ActionPerformer: @unchecked Sendable {
     @discardableResult
     private func adjust(_ kind: Action.Kind, by delta: Float) -> Bool {
         let isVolume = kind == .volume
+        if usesLevelKeys { return pressLevelKey(isVolume: isVolume, by: delta) }
         let level = isVolume ? SystemVolume.adjust(by: delta) : DisplayBrightness.adjust(by: delta)
         guard let level else {
             // Not directly controllable, for example some external outputs.
-            let key: EventPoster.MediaKey =
-                isVolume
-                ? (delta > 0 ? .volumeUp : .volumeDown)
-                : (delta > 0 ? .brightnessUp : .brightnessDown)
-            if abs(delta) >= Self.coarseStep { EventPoster.press(key) }
+            if abs(delta) >= Self.coarseStep {
+                EventPoster.press(Self.levelKey(isVolume: isVolume, isUp: delta > 0))
+            }
             return false
         }
         report(isVolume ? .volume(level) : .brightness(level))
         return level <= 0 || level >= 1
+    }
+
+    private static func levelKey(isVolume: Bool, isUp: Bool) -> EventPoster.MediaKey {
+        isVolume
+            ? (isUp ? .volumeUp : .volumeDown) : (isUp ? .brightnessUp : .brightnessDown)
+    }
+
+    private func pressLevelKey(isVolume: Bool, by delta: Float) -> Bool {
+        let level = isVolume ? SystemVolume.current : DisplayBrightness.current
+        let key = Self.levelKey(isVolume: isVolume, isUp: delta > 0)
+        let presses = Int((abs(delta) / Self.fineStep).rounded())
+        for _ in 0..<min(presses, Self.maximumFinePresses) { EventPoster.press(key, isFine: true) }
+        // The keys take effect later, so the result is predicted.
+        guard let level else { return false }
+        return level + delta <= 0 || level + delta >= 1
     }
 
     private func run(_ action: Action, direction: Int) {
@@ -83,7 +106,7 @@ final class ActionPerformer: @unchecked Sendable {
         case .brightnessUp: adjust(.brightness, by: Self.coarseStep)
         case .brightnessDown: adjust(.brightness, by: -Self.coarseStep)
         case .mute:
-            if let isMuted = SystemVolume.toggleMute() {
+            if !usesLevelKeys, let isMuted = SystemVolume.toggleMute() {
                 report(.volume(isMuted ? 0 : SystemVolume.current ?? 0))
             } else {
                 EventPoster.press(.mute)

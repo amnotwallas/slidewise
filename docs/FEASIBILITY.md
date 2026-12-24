@@ -35,6 +35,7 @@ System gestures with three or more fingers are handled before a session event ta
 - Volume uses CoreAudio (public). Changing it one step and back gave the exact values expected.
 - Brightness uses `DisplayServices` (private, looked up at runtime). Same result. Media keys are the fallback.
 - Neither needs a permission.
+- macOS shows its notice only for its own keys. The private `OSDManager` can request one, but the service that draws it, `com.apple.SystemBanner`, appears to be reserved for processes with an Apple entitlement: requests for volume and brightness opened no window. With the Accessibility permission the app therefore presses the volume and brightness keys with Shift and Option, a quarter of a normal step. **This has not been checked in the running app yet.**
 
 ## Tools
 

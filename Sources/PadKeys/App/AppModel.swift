@@ -50,6 +50,7 @@ final class AppModel {
 
     @ObservationIgnored private let store: ConfigurationStore
     @ObservationIgnored private let levelIndicator = LevelIndicator()
+    @ObservationIgnored private var performer: ActionPerformer!
     @ObservationIgnored private var pipeline: InputPipeline!
     @ObservationIgnored private var source: MultitouchSource!
     @ObservationIgnored private var hasTap = false
@@ -79,11 +80,11 @@ final class AppModel {
     }
 
     func start() {
-        let performer = ActionPerformer { [weak self] level in
+        performer = ActionPerformer { [weak self] level in
             guard let self, configuration.preferences.showsLevelIndicator else { return }
             levelIndicator.show(level)
         }
-        pipeline = InputPipeline(perform: performer.perform)
+        pipeline = InputPipeline(perform: performer!.perform)
         source = MultitouchSource(
             onFrame: { [pipeline] in pipeline!.receive($0) },
             onIncompatible: { [weak self] in
@@ -211,6 +212,8 @@ final class AppModel {
 
     private func applyZones() {
         guard pipeline != nil else { return }
+        performer.setUsesLevelKeys(
+            hasAccessibility && configuration.preferences.showsLevelIndicator)
         let profile =
             isTesting ? selectedProfile : configuration.activeProfile(for: Self.frontmostApplication)
         // Without permission these could only be recognized to no effect.

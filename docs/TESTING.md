@@ -24,6 +24,7 @@ log stream --level debug --predicate 'subsystem == "dev.padkeys.PadKeys"'
 ```
 
 - [ ] Left edge changes the brightness and right edge the volume
+- [ ] With the permission, both show the notice of macOS, move in fine steps and make no repeated sound
 - [ ] The cursor stays still during a slide and moves normally right after it
 - [ ] Top edge switches tabs in Safari
 - [ ] Bottom zones, once enabled, produce left and right clicks, both pressing and with Tap to Click

@@ -8,7 +8,7 @@ PadKeys adds configurable zones to the Mac trackpad. Slide along an edge to chan
 
 - Slides, one-shot swipes, taps, double taps, long presses and clicks, with one to four fingers and optional modifier keys.
 - Actions: volume, brightness, media keys, tabs, keyboard shortcuts, clicks, opening applications and placing windows.
-- A visual editor with alignment guides, conflict warnings, undo and a test mode that shows your fingers without performing actions.
+- A visual editor drawn to scale, with a millimeter grid, alignment guides, conflict warnings, undo and a test mode that shows your fingers without performing actions.
 - A Global profile, plus profiles that replace it while an application is active. Profiles can be exported and imported.
 - English and Spanish, light and dark appearance.
 - No account, telemetry or network access.
@@ -37,7 +37,7 @@ scripts/extract-strings.sh | scripts/strings.py check
 
 ### Accessibility permission
 
-Volume, brightness and opening applications work without any permission. Shortcuts, clicks, media keys, windows and holding the pointer still during a slide need **System Settings › Privacy & Security › Accessibility**.
+Volume, brightness and opening applications work without any permission, but only with it does macOS show its own volume and brightness notice; until then PadKeys shows a small indicator. Shortcuts, clicks, media keys, windows and holding the pointer still during a slide need **System Settings › Privacy & Security › Accessibility**.
 
 Local builds have an ad hoc signature, so macOS treats each build as a different application. After rebuilding, remove PadKeys from that list and add it again. To avoid this, sign with your own certificate:
 
