@@ -1,0 +1,31 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test the engine
+        run: cargo test --locked
+        working-directory: engine
+      - name: Test the app
+        run: scripts/build-engine.sh && swift test
+      - name: Check the translations
+        run: scripts/extract-strings.sh | scripts/strings.py check
+      - name: Build the app
+        run: scripts/build-app.sh
