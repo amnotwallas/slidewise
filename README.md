@@ -41,11 +41,13 @@ scripts/extract-strings.sh | scripts/strings.py check
 
 Volume, brightness and opening applications work without any permission, but only with it does macOS show its volume and brightness notice; until then the level changes without one. Shortcuts, clicks, media keys, windows and holding the pointer still during a slide need **System Settings › Privacy & Security › Accessibility**.
 
-Local builds have an ad hoc signature, so macOS treats each build as a different application. After rebuilding, remove Slidewise from that list and add it again. To avoid this, sign with your own certificate:
+Without a certificate, macOS treats each build as a different application: after rebuilding, remove Slidewise from that list and add it again. To avoid this, create a certificate for local builds once. It is stored in your login keychain, and `scripts/build-app.sh` uses it from then on:
 
 ```sh
-SIGN_IDENTITY="Apple Development: …" scripts/build-app.sh
+scripts/create-signing-identity.sh
 ```
+
+To use another certificate, set `SIGN_IDENTITY`. If the certificate changes, the permission has to be given again.
 
 ## How it works
 

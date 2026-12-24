@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds dist/Slidewise.app. Set SIGN_IDENTITY to use a certificate instead of an
-# ad hoc signature; macOS then keeps the Accessibility permission across builds.
+# Builds dist/Slidewise.app, signed with SIGN_IDENTITY if it is set, else with the
+# certificate of create-signing-identity.sh if it exists, else ad hoc. With a
+# certificate, macOS keeps the Accessibility permission across builds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,6 +18,10 @@ cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 /usr/bin/python3 scripts/strings.py compile "$app/Contents/Resources"
 plutil -lint -s "$app/Contents/Info.plist"
 strip -x "$app/Contents/MacOS/Slidewise"
-codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$app"
+if [[ -z "${SIGN_IDENTITY:-}" ]]; then
+    SIGN_IDENTITY="Slidewise Local Signing"
+    security find-certificate -c "$SIGN_IDENTITY" >/dev/null 2>&1 || SIGN_IDENTITY="-"
+fi
+codesign --force --options runtime --sign "$SIGN_IDENTITY" "$app"
 codesign --verify --strict "$app"
 echo "Built $app"
