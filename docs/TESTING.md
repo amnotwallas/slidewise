@@ -24,7 +24,8 @@ log stream --level debug --predicate 'subsystem == "dev.slidewise.Slidewise"'
 ```
 
 - [x] Left edge changes the brightness and right edge the volume (without the permission)
-- [ ] With the permission, both show the notice of macOS, move in fine steps and make no repeated sound
+- [x] With the permission, the volume shows the notice of macOS
+- [ ] The brightness does too, and both move in fine steps without a repeated sound
 - [ ] The cursor stays still during a slide and moves normally right after it
 - [ ] Top edge switches tabs in Safari
 - [ ] Bottom zones, once enabled, produce left and right clicks, both pressing and with Tap to Click

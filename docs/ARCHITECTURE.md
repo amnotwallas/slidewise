@@ -1,0 +1,53 @@
+# Architecture
+
+```
+MultitouchSupport ─ contacts ─▶ InputPipeline ─▶ Rust engine
+                                   ▲    │
+event tap ◀─ pointer and buttons ──┘    └─ recognized gestures ─▶ ActionPerformer
+```
+
+| Path | Contents |
+| --- | --- |
+| `engine/` | Gesture recognition, zone resolution and conflict checks in Rust, without dependencies |
+| `Sources/CSlidewiseEngine` | The C interface between Swift and Rust |
+| `Sources/CMultitouch` | Data layouts of the private framework |
+| `Sources/SlidewiseCore` | Configuration, versioned JSON files and alignment |
+| `Sources/Slidewise` | The application: input, actions and editor |
+| `Resources/Icon` | Drawings of the app icon, packed by `scripts/make-icon.swift` |
+| `prototypes/contact-probe` | The program used to check the feasibility of contact capture |
+
+## Safety
+
+Input always wins over features:
+
+- The event tap is enabled only while a touch may need it, and runs on its own thread.
+- The pointer is withheld only after a slide has been recognized. It is released when the fingers lift or change in number, or 0.3 seconds after contacts stop arriving.
+- If the engine fails, the failure is contained and every event is delivered unchanged.
+- Private functions are looked up at runtime and frames are validated. If something does not match, contact capture turns itself off.
+- Touches while typing and large contacts, such as a palm, are ignored.
+- **Pause Gestures** in the menu bar stops contact capture completely.
+
+## Private APIs
+
+macOS has no public API for trackpad contacts outside of an application's own windows. Slidewise uses `MultitouchSupport`, and `DisplayServices` for brightness. Both are private: a macOS update can break them, and they rule out the Mac App Store. See [Feasibility](FEASIBILITY.md).
+
+## Configuration
+
+The configuration is stored in `~/Library/Application Support/Slidewise/configuration.json`. Coordinates go from 0 to 1 with the origin at the top left, so profiles do not depend on the size of the trackpad. A file that is damaged or comes from a newer version is kept as a backup and never overwritten silently.
+
+Two click zones along the bottom edge are part of the default profile but turned off, because they change how native clicks behave.
+
+## Adding a language
+
+Add the translations to `Resources/Localizable.xcstrings`, with Xcode or a text editor, and build. `scripts/strings.py check` reports missing entries. English is the fallback.
+
+## Known limitations
+
+- One trackpad at a time. The built-in one is preferred.
+- Gestures with three or four fingers cannot replace those of macOS; both respond. The editor warns about it.
+- With Tap to Click on, a tap in a double-tap zone still produces its first native click.
+- Volume and brightness of some external outputs and displays can only be changed in larger steps, or not at all.
+
+## Signing
+
+`scripts/build-app.sh` signs with `SIGN_IDENTITY` if it is set, else with the certificate made by `scripts/create-signing-identity.sh`, else ad hoc. macOS ties the Accessibility permission to the signature: if the certificate changes, or with ad hoc builds, remove Slidewise from the list in System Settings and allow it again.
