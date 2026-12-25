@@ -12,20 +12,30 @@ struct EditorView: View {
                 .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 280)
         } detail: {
             VStack(spacing: 0) {
-                NoticeBar(model: model)
-                VStack(spacing: 20) {
-                    TrackpadCanvas(model: model)
-                        .frame(maxWidth: 1100, maxHeight: .infinity)
-                    CanvasBar(model: model)
+                switch model.editorSection {
+                case .trackpad:
+                    NoticeBar(model: model)
+                    VStack(spacing: 20) {
+                        TrackpadCanvas(model: model)
+                            .frame(maxWidth: 1100, maxHeight: .infinity)
+                        CanvasBar(model: model)
+                    }
+                    .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 24))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                case .radialMenu:
+                    RadialEditorView(model: model)
                 }
-                .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 24))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .navigationTitle(
                 model.profileList.first { $0.id == model.selectedProfileID }?.displayName ?? "")
             .inspector(isPresented: $showsInspector) {
-                InspectorView(model: model)
-                    .inspectorColumnWidth(min: 260, ideal: 290, max: 360)
+                Group {
+                    switch model.editorSection {
+                    case .trackpad: InspectorView(model: model)
+                    case .radialMenu: RadialItemInspector(model: model)
+                    }
+                }
+                .inspectorColumnWidth(min: 260, ideal: 290, max: 360)
             }
             .toolbar { toolbar }
         }
@@ -54,6 +64,14 @@ struct EditorView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            Picker("Section", selection: $model.editorSection) {
+                Text("Trackpad").tag(AppModel.EditorSection.trackpad)
+                Text("Radial Menu").tag(AppModel.EditorSection.radialMenu)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
         ToolbarItemGroup {
             Menu {
                 Button("Button", systemImage: "hand.tap") { add(.newButton) }
@@ -69,6 +87,7 @@ struct EditorView: View {
                 Label("Add Zone", systemImage: "plus")
             }
             .help("Add a virtual button or a slider. You can also draw it on the trackpad.")
+            .disabled(model.editorSection != .trackpad)
 
             Toggle(isOn: $model.isPaused) {
                 Label("Pause Gestures", systemImage: "pause")

@@ -1,6 +1,56 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld fingers" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dedos"
+          }
+        }
+      }
+    },
+    "%lld gestures" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld gestos"
+          }
+        }
+      }
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld de %lld"
+          }
+        }
+      }
+    },
+    "A gesture can also open it: choose Radial Menu as its action." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un gesto también puede abrirlo: elige Menú radial como su acción."
+          }
+        }
+      }
+    },
+    "A ring of shortcuts that opens around the pointer." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un anillo de accesos que se abre alrededor del puntero."
+          }
+        }
+      }
+    },
     "About Slidewise" : {
       "localizations" : {
         "es" : {
@@ -37,6 +87,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Perfil activo: %@"
+          }
+        }
+      }
+    },
+    "Add Gesture" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar gesto"
+          }
+        }
+      }
+    },
+    "Add Item" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar acceso"
           }
         }
       }
@@ -191,6 +261,16 @@
         }
       }
     },
+    "Another application is using this shortcut." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra aplicación está usando este atajo."
+          }
+        }
+      }
+    },
     "Application" : {
       "localizations" : {
         "es" : {
@@ -207,6 +287,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aplicaciones"
+          }
+        }
+      }
+    },
+    "Applications stop receiving this button. If you need it there, use the shortcut." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las aplicaciones dejan de recibir este botón. Si lo necesitas en ellas, usa el atajo."
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automático"
           }
         }
       }
@@ -247,6 +347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Botón"
+          }
+        }
+      }
+    },
+    "Button %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botón %lld"
           }
         }
       }
@@ -431,6 +541,16 @@
         }
       }
     },
+    "Drag to reorder" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra para reordenar"
+          }
+        }
+      }
+    },
     "Duplicate" : {
       "localizations" : {
         "es" : {
@@ -551,6 +671,16 @@
         }
       }
     },
+    "Gestures in This Zone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestos de esta zona"
+          }
+        }
+      }
+    },
     "Gestures paused" : {
       "localizations" : {
         "es" : {
@@ -651,6 +781,16 @@
         }
       }
     },
+    "Icon" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icono"
+          }
+        }
+      }
+    },
     "Ignore touches while typing" : {
       "localizations" : {
         "es" : {
@@ -711,6 +851,16 @@
         }
       }
     },
+    "Include Command, Control or Option, or use a function key." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluye Comando, Control u Opción, o usa una tecla de función."
+          }
+        }
+      }
+    },
     "Inspector" : {
       "localizations" : {
         "es" : {
@@ -727,6 +877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se creó con una versión más reciente de Slidewise."
+          }
+        }
+      }
+    },
+    "Item" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso"
           }
         }
       }
@@ -771,6 +931,16 @@
         }
       }
     },
+    "Keyboard shortcut" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo de teclado"
+          }
+        }
+      }
+    },
     "Left" : {
       "localizations" : {
         "es" : {
@@ -807,6 +977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Multimedia"
+          }
+        }
+      }
+    },
+    "Media Controls" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controles multimedia"
           }
         }
       }
@@ -851,6 +1031,36 @@
         }
       }
     },
+    "Mouse button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Botón del mouse"
+          }
+        }
+      }
+    },
+    "Move Clockwise" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover a la derecha"
+          }
+        }
+      }
+    },
+    "Move Counterclockwise" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover a la izquierda"
+          }
+        }
+      }
+    },
     "Mute" : {
       "localizations" : {
         "es" : {
@@ -877,6 +1087,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se necesita para atajos, clics, teclas multimedia y ventanas, y para mantener quieto el puntero durante un deslizamiento. El volumen, el brillo y abrir aplicaciones funcionan sin este permiso."
+          }
+        }
+      }
+    },
+    "Needs the Accessibility permission" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita el permiso de Accesibilidad"
           }
         }
       }
@@ -961,6 +1181,16 @@
         }
       }
     },
+    "Open With" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir con"
+          }
+        }
+      }
+    },
     "Open at login" : {
       "localizations" : {
         "es" : {
@@ -971,12 +1201,32 @@
         }
       }
     },
+    "Open this menu at the pointer. Escape closes it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre este menú en el puntero. Escape lo cierra."
+          }
+        }
+      }
+    },
     "Option" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Opción"
+          }
+        }
+      }
+    },
+    "Order" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden"
           }
         }
       }
@@ -1071,6 +1321,16 @@
         }
       }
     },
+    "Press a mouse button here…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa aquí un botón del mouse…"
+          }
+        }
+      }
+    },
     "Previous Track" : {
       "localizations" : {
         "es" : {
@@ -1101,6 +1361,16 @@
         }
       }
     },
+    "Radial Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menú radial"
+          }
+        }
+      }
+    },
     "Record…" : {
       "localizations" : {
         "es" : {
@@ -1117,6 +1387,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rehacer"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        }
+      }
+    },
+    "Remove Button" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar botón"
+          }
+        }
+      }
+    },
+    "Remove Gesture" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar gesto"
+          }
+        }
+      }
+    },
+    "Remove Shortcut" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar atajo"
           }
         }
       }
@@ -1171,6 +1481,16 @@
         }
       }
     },
+    "Section" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sección"
+          }
+        }
+      }
+    },
     "See the volume and brightness notices of macOS" : {
       "localizations" : {
         "es" : {
@@ -1197,6 +1517,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selecciona una zona para editarla."
+          }
+        }
+      }
+    },
+    "Select an item to edit it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona un acceso para editarlo."
           }
         }
       }
@@ -1257,6 +1587,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar cuadrícula"
+          }
+        }
+      }
+    },
+    "Show Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar menú"
           }
         }
       }
@@ -1327,6 +1667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Slidewise, en pausa"
+          }
+        }
+      }
+    },
+    "Some of its gestures need the Accessibility permission." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos de sus gestos necesitan el permiso de Accesibilidad."
           }
         }
       }
@@ -1411,12 +1761,42 @@
         }
       }
     },
+    "Taps here wait briefly in case a second tap follows." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los toques aquí esperan un momento por si llega un segundo toque."
+          }
+        }
+      }
+    },
     "Test" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Probar"
+          }
+        }
+      }
+    },
+    "That shortcut cannot be used" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese atajo no se puede usar"
+          }
+        }
+      }
+    },
+    "The button needs the Accessibility permission. The shortcut works without it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El botón necesita el permiso de Accesibilidad. El atajo funciona sin él."
           }
         }
       }
@@ -1551,6 +1931,16 @@
         }
       }
     },
+    "Two gestures here use the same movement. Only one of them runs." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos gestos aquí usan el mismo movimiento. Solo se ejecuta uno."
+          }
+        }
+      }
+    },
     "Type a shortcut…" : {
       "localizations" : {
         "es" : {
@@ -1577,6 +1967,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arriba"
+          }
+        }
+      }
+    },
+    "Use the menu of the Global profile" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el menú del perfil Global"
+          }
+        }
+      }
+    },
+    "Use the middle or a side button. Click again to cancel." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa el botón central o uno lateral. Vuelve a hacer clic para cancelar."
           }
         }
       }
@@ -1717,6 +2127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ventanas"
+          }
+        }
+      }
+    },
+    "With Tap to Click on, taps here are recognized before clicks." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Tocar para hacer clic activado, aquí los toques se reconocen antes que los clics."
           }
         }
       }

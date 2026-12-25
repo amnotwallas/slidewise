@@ -28,6 +28,12 @@ final class AppModel {
         didSet { if selectedProfileID != oldValue { selectedZoneID = nil } }
     }
     var selectedZoneID: Zone.ID?
+    var editorSection = EditorSection.trackpad {
+        didSet { if editorSection != .trackpad { isTesting = false } }
+    }
+    var selectedItemID: RadialItem.ID?
+
+    enum EditorSection { case trackpad, radialMenu }
 
     /// The gesture of the active zone that was recognized.
     private(set) var activeGestureID: GestureBinding.ID?
@@ -527,6 +533,66 @@ final class AppModel {
         updateZone(zone) { zone in
             guard zone.gestures.count > 1 else { return }
             zone.gestures.removeAll { $0.id == gesture }
+        }
+    }
+
+    // MARK: Editing the radial menu
+
+    /// What the menu of the selected profile offers, its own or that of Global.
+    var radialItems: [RadialItem] {
+        selectedProfile?.radialMenu ?? configuration.profiles[0].radialMenu ?? RadialItem.standard
+    }
+
+    var usesGlobalRadialMenu: Bool {
+        get { selectedProfile.map { !$0.isGlobal && $0.radialMenu == nil } ?? false }
+        set {
+            let inherited = configuration.profiles[0].radialMenu ?? RadialItem.standard
+            editProfile { profile in
+                profile.radialMenu =
+                    newValue
+                    ? nil : inherited.map { RadialItem(name: $0.name, action: $0.action, symbol: $0.symbol) }
+            }
+            selectedItemID = nil
+        }
+    }
+
+    private func editRadialMenu(key: String? = nil, _ change: (inout [RadialItem]) -> Void) {
+        guard !usesGlobalRadialMenu else { return }
+        var items = radialItems
+        change(&items)
+        guard items != radialItems, RadialLayout.itemRange.contains(items.count) else { return }
+        editProfile(key: key) { $0.radialMenu = items }
+    }
+
+    func updateRadialItem(
+        _ id: RadialItem.ID, key: String? = nil, _ change: (inout RadialItem) -> Void
+    ) {
+        editRadialMenu(key: key.map { "\($0)-\(id)" }) { items in
+            guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+            change(&items[index])
+        }
+    }
+
+    func addRadialItem() {
+        let used = Set(radialItems.map(\.action.kind))
+        let kind = [Action.Kind.copy, .paste, .playPause, .nextTrack, .mute, .previousTrack,
+            .volumeUp, .volumeDown].first { !used.contains($0) } ?? .playPause
+        let item = RadialItem(action: Action(kind))
+        editRadialMenu { $0.append(item) }
+        if radialItems.contains(item) { selectedItemID = item.id }
+    }
+
+    func deleteRadialItem(_ id: RadialItem.ID) {
+        editRadialMenu { $0.removeAll { $0.id == id } }
+        if !radialItems.contains(where: { $0.id == selectedItemID }) { selectedItemID = nil }
+    }
+
+    /// Items are placed clockwise, so this turns one around the ring.
+    func moveRadialItem(_ id: RadialItem.ID, to position: Int, key: String? = nil) {
+        editRadialMenu(key: key) { items in
+            guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+            let item = items.remove(at: index)
+            items.insert(item, at: min(max(position, 0), items.count))
         }
     }
 
