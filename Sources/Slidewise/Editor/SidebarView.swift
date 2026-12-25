@@ -29,11 +29,11 @@ struct SidebarView: View {
         } message: { profile in
             if model.existingProfile(for: profile) == nil {
                 Text(
-                    "Its zones can press shortcuts and open applications. Import only files you trust."
+                    "It can press shortcuts and open applications. Import only files you trust."
                 )
             } else {
                 Text(
-                    "This replaces the current zones of that profile. Its zones can press shortcuts and open applications. Import only files you trust."
+                    "This replaces the current settings of that profile. It can press shortcuts and open applications. Import only files you trust."
                 )
             }
         }

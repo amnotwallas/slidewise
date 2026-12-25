@@ -871,6 +871,16 @@
         }
       }
     },
+    "It can press shortcuts and open applications. Import only files you trust." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede pulsar atajos y abrir aplicaciones. Importa solo archivos en los que confíes."
+          }
+        }
+      }
+    },
     "It was created with a newer version of Slidewise." : {
       "localizations" : {
         "es" : {
@@ -887,16 +897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acceso"
-          }
-        }
-      }
-    },
-    "Its zones can press shortcuts and open applications. Import only files you trust." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sus zonas pueden ejecutar atajos y abrir aplicaciones. Importa solo archivos de confianza."
           }
         }
       }
@@ -1841,12 +1841,12 @@
         }
       }
     },
-    "This replaces the current zones of that profile. Its zones can press shortcuts and open applications. Import only files you trust." : {
+    "This replaces the current settings of that profile. It can press shortcuts and open applications. Import only files you trust." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esto reemplaza las zonas actuales de ese perfil. Sus zonas pueden ejecutar atajos y abrir aplicaciones. Importa solo archivos de confianza."
+            "value" : "Esto reemplaza los ajustes actuales de ese perfil. Puede pulsar atajos y abrir aplicaciones. Importa solo archivos en los que confíes."
           }
         }
       }
