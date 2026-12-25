@@ -31,6 +31,10 @@ final class AppModel {
 
     /// The gesture of the active zone that was recognized.
     private(set) var activeGestureID: GestureBinding.ID?
+    /// The combination chosen for the radial menu belongs to someone else.
+    private(set) var isRadialShortcutTaken = false
+    /// While a shortcut or a button is being recorded, neither opens the menu.
+    var isRecordingTrigger = false { didSet { updateRadialTriggers() } }
 
     // Test mode.
     var isTesting = false { didSet { if isTesting != oldValue { testingChanged() } } }
@@ -60,6 +64,9 @@ final class AppModel {
     @ObservationIgnored private var pipeline: InputPipeline!
     @ObservationIgnored private var source: MultitouchSource!
     @ObservationIgnored private var hasTap = false
+    @ObservationIgnored let radialMenu = RadialMenuController()
+    @ObservationIgnored private var hotKey: (value: HotKey, shortcut: Shortcut)?
+    @ObservationIgnored private var mouseTrigger: (value: MouseButtonTrigger, button: Int)?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var lastEdit: (key: String, time: Date)?
     @ObservationIgnored private var highlightTask: Task<Void, Never>?
@@ -112,6 +119,13 @@ final class AppModel {
                 }
             })
 
+        performer.setRadialMenuHandler { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.showRadialMenu() }
+            }
+        }
+        radialMenu.onClose = { [pipeline] in pipeline!.setSuspended(false) }
+
         let workspace = NSWorkspace.shared.notificationCenter
         observe(workspace, NSWorkspace.didActivateApplicationNotification) { $0.applyZones() }
         observe(workspace, NSWorkspace.willSleepNotification) { $0.stopTrackpad() }
@@ -125,10 +139,12 @@ final class AppModel {
 
         refreshSystemState()
         applyConfiguration()
+        updateRadialTriggers()
         if isFirstLaunch { save() }
     }
 
     func stop() {
+        removeRadialTriggers()
         stopTrackpad()
         pipeline.setTap(nil)
         saveTask?.cancel()
@@ -140,6 +156,7 @@ final class AppModel {
         hasTap = false
         refreshSystemState()
         applyConfiguration()
+        updateRadialTriggers()
     }
 
     private func observe(
@@ -201,6 +218,7 @@ final class AppModel {
             pipeline.setTap(nil)
         }
         applyZones()
+        updateRadialTriggers()
     }
 
     /// Shows the system prompt, which also lists the app in System Settings.
@@ -276,6 +294,68 @@ final class AppModel {
         log.fault("Contact frames are not readable on this macOS version")
         stopTrackpad()
         trackpadStatus = .unavailable
+    }
+
+    // MARK: Radial menu
+
+    /// Opens the menu around the pointer, or closes it if it is open. The
+    /// editor passes the items it shows; otherwise the active profile decides.
+    func showRadialMenu(_ chosen: [RadialItem]? = nil) {
+        guard chosen != nil || !isPaused else { return }
+        guard !radialMenu.isOpen else { return radialMenu.cancel() }
+        let items = chosen ?? configuration.radialMenu(for: Self.frontmostApplication)
+        let entries = items.map { item in
+            RadialEntry(
+                title: item.title,
+                problem: hasAccessibility || !item.action.needsAccessibility
+                    ? nil : String(localized: "Needs the Accessibility permission"),
+                symbol: item.symbolName, applicationIcon: item.applicationIcon,
+                tint: NSColor(item.action.kind.color))
+        }
+        pipeline?.setSuspended(true)
+        radialMenu.open(entries) { [weak self] index in
+            guard let self, items.indices.contains(index), entries[index].problem == nil else {
+                return
+            }
+            performer?.perform(items[index].action)
+        }
+    }
+
+    private func updateRadialTriggers() {
+        guard pipeline != nil else { return }
+        if isPaused { radialMenu.cancel() }
+        let isAllowed = !isPaused && !isRecordingTrigger
+        let shortcut = isAllowed ? preferences.radialShortcut : nil
+        let button = isAllowed && hasAccessibility ? preferences.radialMouseButton : nil
+
+        if hotKey?.shortcut != shortcut {
+            hotKey?.value.invalidate()
+            hotKey = shortcut.flatMap { shortcut in
+                HotKey(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers) { [weak self] in
+                    self?.showRadialMenu()
+                }.map { ($0, shortcut) }
+            }
+        }
+        let isTaken = shortcut != nil && hotKey == nil
+        if isRadialShortcutTaken != isTaken { isRadialShortcutTaken = isTaken }
+
+        if mouseTrigger?.button != button {
+            mouseTrigger?.value.invalidate()
+            mouseTrigger = button.flatMap { button in
+                MouseButtonTrigger(button: button) { [weak self] isDown in
+                    guard let self else { return }
+                    if isDown { showRadialMenu() } else { radialMenu.buttonReleased() }
+                }.map { ($0, button) }
+            }
+        }
+    }
+
+    private func removeRadialTriggers() {
+        radialMenu.cancel()
+        hotKey?.value.invalidate()
+        hotKey = nil
+        mouseTrigger?.value.invalidate()
+        mouseTrigger = nil
     }
 
     // MARK: Test mode
@@ -546,6 +626,7 @@ final class AppModel {
 
     private func configurationChanged() {
         applyConfiguration()
+        updateRadialTriggers()
         save()
     }
 

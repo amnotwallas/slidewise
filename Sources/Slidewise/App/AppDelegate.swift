@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         model.start()
         updateStatusIcon()
         if model.isFirstLaunch || CommandLine.arguments.contains("--editor") { openEditor(nil) }
+        if CommandLine.arguments.contains("--radial-menu") { model.showRadialMenu() }
     }
 
     func applicationWillTerminate(_ notification: Notification) { model.stop() }
@@ -175,7 +176,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let anyInput = CGEventType(rawValue: ~0)!
         let idleTime = CGEventSource.secondsSinceLastEventType(
             .combinedSessionState, eventType: anyInput)
-        return idleTime > 3 && !isMenuOpen
+        return idleTime > 3 && !isMenuOpen && !model.radialMenu.isOpen
             && !NSApp.windows.contains { $0.isVisible && $0.styleMask.contains(.titled) }
     }
 
