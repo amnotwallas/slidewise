@@ -311,7 +311,7 @@ private struct DraftZone: View {
                 )
                 .overlay {
                     if frame.isLargeEnough {
-                        Image(systemName: zone.gesture.symbol).foregroundStyle(color)
+                        Image(systemName: zone.mainGesture.gesture.symbol).foregroundStyle(color)
                     }
                 }
                 .frame(width: frame.width * size.width, height: frame.height * size.height)
@@ -482,37 +482,81 @@ private struct ZoneShape: View {
             .accessibilityAddTraits(.isButton)
     }
 
+    /// The gesture that gives the zone its symbol and its rail.
+    private var main: GestureBinding { zone.mainGesture }
+
     private var content: some View {
-        // Narrow strips only have room for the symbols.
-        ViewThatFits {
-            if zone.gesture != .slideVertical {
-                HStack(spacing: 6) {
-                    if zone.gesture.isSlide { track.frame(width: 28) }
-                    icon
-                    Text(zone.displayName).fontWeight(.medium)
-                    if zone.gesture.isSlide { track.frame(width: 28) }
-                }
-                .fixedSize()
-                .padding(6)
-            }
-            VStack(spacing: 8) {
-                if zone.gesture == .slideVertical { track.frame(height: 44) }
-                icon
-                if zone.gesture == .slideVertical {
-                    track.frame(height: 44)
-                } else {
-                    Image(systemName: zone.gesture.symbol).foregroundStyle(.secondary)
-                }
-            }
-            .fixedSize()
-            icon.imageScale(.small)
+        Group {
+            if zone.gestures.count > 1 { gestureList } else { singleGesture }
         }
         .font(.callout)
         .opacity(zone.isEnabled ? 1 : 0.6)
     }
 
+    /// Every gesture beside what it does, as far as there is room.
+    private var gestureList: some View {
+        let bindings = Array(zone.gestures.filter(\.isActive).prefix(5))
+        return ViewThatFits {
+            VStack(spacing: 8) {
+                Text(zone.displayName).fontWeight(.medium)
+                ForEach(bindings) { row($0) }
+            }
+            .fixedSize()
+            .padding(6)
+            VStack(spacing: 6) { ForEach(bindings) { row($0) } }
+                .fixedSize()
+                .padding(4)
+            HStack(spacing: 8) { ForEach(bindings) { actionIcon($0.mainAction) } }
+                .fixedSize()
+                .padding(4)
+            icon.imageScale(.small)
+        }
+    }
+
+    private func row(_ binding: GestureBinding) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: binding.gesture.symbol)
+                .foregroundStyle(.secondary)
+                .frame(width: 16)
+            actionIcon(binding.mainAction).frame(width: 20)
+        }
+    }
+
+    private func actionIcon(_ action: Action) -> some View {
+        Image(systemName: action.kind.symbol)
+            .fontWeight(.semibold)
+            .foregroundStyle(action.kind.color)
+    }
+
+    private var singleGesture: some View {
+        // Narrow strips only have room for the symbols.
+        ViewThatFits {
+            if main.gesture != .slideVertical {
+                HStack(spacing: 6) {
+                    if main.gesture.isSlide { track.frame(width: 28) }
+                    icon
+                    Text(zone.displayName).fontWeight(.medium)
+                    if main.gesture.isSlide { track.frame(width: 28) }
+                }
+                .fixedSize()
+                .padding(6)
+            }
+            VStack(spacing: 8) {
+                if main.gesture == .slideVertical { track.frame(height: 44) }
+                icon
+                if main.gesture == .slideVertical {
+                    track.frame(height: 44)
+                } else {
+                    Image(systemName: main.gesture.symbol).foregroundStyle(.secondary)
+                }
+            }
+            .fixedSize()
+            icon.imageScale(.small)
+        }
+    }
+
     private var icon: some View {
-        Image(systemName: zone.action.kind.symbol)
+        Image(systemName: main.mainAction.kind.symbol)
             .fontWeight(.semibold)
             .foregroundStyle(zone.color)
             .symbolEffect(.bounce, value: bounces)
@@ -520,7 +564,7 @@ private struct ZoneShape: View {
 
     /// The rail of a slider. While testing, its ticks light up with the slide.
     private var track: some View {
-        let isVertical = zone.gesture == .slideVertical
+        let isVertical = main.gesture == .slideVertical
         let layout =
             isVertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
         return layout {
@@ -536,13 +580,13 @@ private struct ZoneShape: View {
     /// Ticks run along with the finger, one for every few steps.
     private func isLit(_ index: Int, isVertical: Bool) -> Bool {
         guard isActive, slideSteps != 0 else { return false }
-        let position = zone.action.isContinuous ? slideSteps / 2 : slideSteps
+        let position = main.action.isContinuous ? slideSteps / 2 : slideSteps
         let wrapped = ((position % 5) + 5) % 5
         return index == (isVertical ? 4 - wrapped : wrapped)
     }
 
     private var accessibilityValue: String {
-        var parts = [zone.gesture.title]
+        var parts = zone.gestures.map(\.gesture.title)
         if !zone.isEnabled { parts.append(String(localized: "Off")) }
         if hasIssue { parts.append(String(localized: "Has warnings")) }
         return parts.formatted(.list(type: .and, width: .narrow))

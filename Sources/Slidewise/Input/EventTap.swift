@@ -16,16 +16,21 @@ final class EventTap: @unchecked Sendable {
     private var runLoop: CFRunLoop?
     private let isWanted = OSAllocatedUnfairLock(initialState: false)
 
+    /// What the gestures need to see.
+    static let pointerEvents: [CGEventType] = [
+        .mouseMoved, .scrollWheel,
+        .leftMouseDown, .leftMouseUp, .leftMouseDragged,
+        .rightMouseDown, .rightMouseUp, .rightMouseDragged,
+    ]
+
     /// Fails without the Accessibility permission.
-    init?(handler: @escaping Handler, onInterruption: @escaping @Sendable () -> Void) {
+    init?(
+        types: [CGEventType] = EventTap.pointerEvents, handler: @escaping Handler,
+        onInterruption: @escaping @Sendable () -> Void
+    ) {
         self.handler = handler
         self.onInterruption = onInterruption
 
-        let types: [CGEventType] = [
-            .mouseMoved, .scrollWheel,
-            .leftMouseDown, .leftMouseUp, .leftMouseDragged,
-            .rightMouseDown, .rightMouseUp, .rightMouseDragged,
-        ]
         let mask = types.reduce(CGEventMask(0)) { $0 | 1 << CGEventMask($1.rawValue) }
         let callback: CGEventTapCallBack = { _, type, event, context in
             guard let context else { return Unmanaged.passUnretained(event) }

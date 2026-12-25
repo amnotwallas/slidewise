@@ -54,6 +54,9 @@ extension Action.Kind {
         case .playPause: String(localized: "Play or Pause")
         case .nextTrack: String(localized: "Next Track")
         case .previousTrack: String(localized: "Previous Track")
+        case .copy: String(localized: "Copy")
+        case .paste: String(localized: "Paste")
+        case .radialMenu: String(localized: "Radial Menu")
         case .leftClick: String(localized: "Left Click")
         case .rightClick: String(localized: "Right Click")
         case .middleClick: String(localized: "Middle Click")
@@ -80,6 +83,9 @@ extension Action.Kind {
         case .playPause: "playpause"
         case .nextTrack: "forward.end"
         case .previousTrack: "backward.end"
+        case .copy: "doc.on.doc"
+        case .paste: "clipboard"
+        case .radialMenu: "circle.dotted.circle"
         case .leftClick, .rightClick, .middleClick: "cursorarrow.click"
         case .shortcut: "command"
         case .openApplication: "app"
@@ -104,7 +110,10 @@ extension Action.Kind {
             ),
             (String(localized: "Media"), [.playPause, .nextTrack, .previousTrack]),
             (String(localized: "Mouse"), [.leftClick, .rightClick, .middleClick]),
-            (String(localized: "Keyboard and Applications"), [.shortcut, .openApplication]),
+            (
+                String(localized: "Keyboard and Applications"),
+                [.copy, .paste, .shortcut, .openApplication]
+            ),
             (
                 String(localized: "Windows"),
                 [
@@ -112,6 +121,7 @@ extension Action.Kind {
                     .windowMaximize, .windowCenter,
                 ]
             ),
+            (String(localized: "Slidewise"), [.radialMenu]),
         ]
     }
 }
@@ -127,8 +137,26 @@ extension Action {
     }
 }
 
+extension GestureBinding {
+    /// The action that stands for the gesture: the first direction that does something.
+    var mainAction: Action { action == .none && usesReverseAction ? reverseAction : action }
+
+    var needsAccessibility: Bool {
+        gesture == .click || action.needsAccessibility
+            || (usesReverseAction && reverseAction.needsAccessibility)
+    }
+}
+
 extension Zone {
-    @MainActor var displayName: String { name.isEmpty ? action.title : name }
+    /// The first gesture that does something.
+    var mainGesture: GestureBinding { gestures.first(where: \.isActive) ?? gestures[0] }
+
+    @MainActor var displayName: String {
+        if !name.isEmpty { return name }
+        let title = mainGesture.mainAction.title
+        let more = gestures.filter(\.isActive).count - 1
+        return more > 0 ? "\(title) +\(more)" : title
+    }
 }
 
 extension Profile {
@@ -156,6 +184,21 @@ extension ZoneIssue {
     func message(for zone: Zone.ID, in zones: [Zone]) -> String {
         let otherID = self.zone == zone ? other : self.zone
         let name = zones.first { $0.id == otherID }?.displayName ?? ""
+        // Both gestures can belong to the same zone.
+        if other == self.zone {
+            switch kind {
+            case .overlap:
+                return String(
+                    localized: "Two gestures here use the same movement. Only one of them runs.")
+            case .delayedTap:
+                return String(localized: "Taps here wait briefly in case a second tap follows.")
+            case .tapHidesClick:
+                return String(
+                    localized:
+                        "With Tap to Click on, taps here are recognized before clicks.")
+            default: break
+            }
+        }
         return switch kind {
         case .overlap:
             String(

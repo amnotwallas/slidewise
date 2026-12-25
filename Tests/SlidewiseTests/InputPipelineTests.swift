@@ -148,6 +148,36 @@ import Testing
         #expect(observed.events.contains { if case .triggered = $0 { true } else { false } })
     }
 
+    @Test func oneSwipeInASharedZoneRunsOneActionOnce() {
+        var profile = Profile(name: "Global", bundleIdentifier: nil, zones: [])
+        _ = profile.addMediaControls(named: "Media")
+        pipeline.setZones(profile.zones, ignoresTouchesWhileTyping: false)
+        for step in 0...20 { touch(0.96 - Double(step) * 0.015, 0.5) }
+        lift()
+        usleep(400_000)
+        #expect(recorder.events.count == 1)
+        guard case .triggered(let trigger)? = recorder.events.first else {
+            Issue.record("expected one swipe")
+            return
+        }
+        #expect(trigger.binding.action.kind == .previousTrack)
+    }
+
+    /// While the radial menu is open, the trackpad only moves the pointer.
+    @Test func nothingIsRecognizedWhileSuspended() throws {
+        pipeline.setSuspended(true)
+        slideOnLeftEdge()
+        lift()
+        touch(0.5, 0.5)
+        #expect(try deliver(.leftMouseDown) == .leftMouseDown)
+        #expect(try deliver(.leftMouseUp) == .leftMouseUp)
+        lift()
+        #expect(recorder.events.isEmpty)
+        pipeline.setSuspended(false)
+        slideOnLeftEdge()
+        #expect(!recorder.events.isEmpty)
+    }
+
     /// The tap is off between the two touches, which must not end the gesture.
     @Test func aDoubleTapInACornerIsRecognized() {
         pipeline.setZones(

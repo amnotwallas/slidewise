@@ -63,6 +63,8 @@ struct EditorView: View {
                 Button("Horizontal Slider", systemImage: "arrow.left.and.right") {
                     add(.newHorizontalSlider)
                 }
+                Divider()
+                Button("Media Controls", systemImage: "playpause") { model.addMediaControls() }
             } label: {
                 Label("Add Zone", systemImage: "plus")
             }

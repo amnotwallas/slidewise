@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SlidewiseCore
 
 /// Turns recognized gestures into actions on a dedicated queue.
@@ -14,6 +15,12 @@ final class ActionPerformer: @unchecked Sendable {
     // Only used on `queue`.
     private var stepsSinceFeedback = 0
     private var usesLevelKeys = false
+    private var openRadialMenu: @Sendable () -> Void = {}
+
+    /// The menu belongs to the interface, which opens it on the main thread.
+    func setRadialMenuHandler(_ handler: @escaping @Sendable () -> Void) {
+        queue.async { self.openRadialMenu = handler }
+    }
 
     /// Whether levels change through the keyboard's own keys, which makes macOS
     /// show its notice. Needs the Accessibility permission. Otherwise levels are
@@ -24,23 +31,33 @@ final class ActionPerformer: @unchecked Sendable {
 
     func perform(_ event: GestureEvent) {
         switch event {
-        case .slideBegan(let zone):
+        case .slideBegan(let trigger):
             queue.async {
-                log.debug("Slide: \(zone.action.kind.rawValue, privacy: .public)")
+                log.debug("Slide: \(trigger.binding.action.kind.rawValue, privacy: .public)")
                 self.stepsSinceFeedback = 0
             }
-        case .slideStepped(let zone, let steps): queue.async { self.slide(zone, steps) }
+        case .slideStepped(let trigger, let steps):
+            queue.async { self.slide(trigger.binding, steps) }
         case .slideEnded: break
-        case .triggered(let zone):
+        case .triggered(let trigger):
             queue.async {
-                log.debug("Triggered: \(zone.action.kind.rawValue, privacy: .public)")
-                self.run(zone.action, direction: 1)
-                if zone.hapticFeedback { self.tick(.generic) }
+                let binding = trigger.binding
+                log.debug("Triggered: \(binding.action.kind.rawValue, privacy: .public)")
+                self.run(binding.action, direction: 1)
+                if binding.hapticFeedback { self.tick(.generic) }
             }
         }
     }
 
-    private func slide(_ zone: Zone, _ steps: Int) {
+    /// Runs an action once, as chosen in the radial menu.
+    func perform(_ action: Action) {
+        queue.async {
+            log.debug("Chosen: \(action.kind.rawValue, privacy: .public)")
+            self.run(action, direction: 1)
+        }
+    }
+
+    private func slide(_ zone: GestureBinding, _ steps: Int) {
         if zone.action.isContinuous {
             let delta = Float(steps) * Self.fineStep
             let isAtLimit = adjust(zone.action.kind, by: delta)
@@ -104,6 +121,9 @@ final class ActionPerformer: @unchecked Sendable {
         case .playPause: EventPoster.press(.playPause)
         case .nextTrack: EventPoster.press(.next)
         case .previousTrack: EventPoster.press(.previous)
+        case .copy: pressCommand("C", fallback: kVK_ANSI_C)
+        case .paste: pressCommand("V", fallback: kVK_ANSI_V)
+        case .radialMenu: openRadialMenu()
         case .leftClick, .rightClick, .middleClick:
             action.mouseButton.map(EventPoster.click)
         case .shortcut: action.shortcut.map(EventPoster.press)
@@ -111,6 +131,16 @@ final class ActionPerformer: @unchecked Sendable {
         case .windowLeftHalf, .windowRightHalf, .windowTopHalf, .windowBottomHalf,
             .windowMaximize, .windowCenter:
             placeWindow(action.kind)
+        }
+    }
+
+    /// The keyboard layout can only be read on the main thread.
+    private func pressCommand(_ letter: String, fallback: Int) {
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                let key = KeyNames.keyCode(forCommand: letter, fallback: fallback)
+                EventPoster.press(Shortcut(keyCode: key, modifiers: .command))
+            }
         }
     }
 

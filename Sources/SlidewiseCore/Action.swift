@@ -19,6 +19,8 @@ public struct Action: Codable, Hashable, Sendable {
         case volumeUp, volumeDown, mute
         case brightnessUp, brightnessDown
         case playPause, nextTrack, previousTrack
+        case copy, paste
+        case radialMenu
         case leftClick, rightClick, middleClick
         case shortcut, openApplication
         case windowLeftHalf, windowRightHalf, windowTopHalf, windowBottomHalf
@@ -52,14 +54,22 @@ public struct Action: Codable, Hashable, Sendable {
     public var needsAccessibility: Bool {
         switch kind {
         case .none, .volume, .volumeUp, .volumeDown, .mute,
-            .brightness, .brightnessUp, .brightnessDown, .openApplication:
+            .brightness, .brightnessUp, .brightnessDown, .openApplication, .radialMenu:
             false
         default: true
         }
     }
 
-    /// The kinds that make sense for a gesture.
+    /// The kinds that make sense for a gesture. A slide repeats its action, so
+    /// it cannot open the radial menu.
     public static func kinds(for gesture: Gesture) -> [Kind] {
-        Kind.allCases.filter { gesture.isSlide || !Action($0).isBidirectional }
+        Kind.allCases.filter {
+            gesture.isSlide ? $0 != .radialMenu : !Action($0).isBidirectional
+        }
+    }
+
+    /// The kinds that an item of the radial menu can have.
+    public static var radialKinds: [Kind] {
+        Kind.allCases.filter { $0 != .radialMenu && !Action($0).isBidirectional }
     }
 }

@@ -55,15 +55,15 @@ private func temporaryStore() -> ConfigurationStore {
         var configuration = Configuration.standard
         let id = configuration.profiles[0].zones[0].id
         configuration.profiles[0].zones[0].frame = ZoneFrame(x: 5, y: -3, width: 9, height: 0)
-        configuration.profiles[0].zones[0].fingers = 40
-        configuration.profiles[0].zones[0].sensitivity = 0
+        configuration.profiles[0].zones[0].gestures[0].fingers = 40
+        configuration.profiles[0].zones[0].gestures[0].sensitivity = 0
         configuration.profiles[0].zones[1].id = id
         configuration.profiles.append(configuration.profiles[0])
         let fixed = try ConfigurationStore.decode(JSONEncoder().encode(configuration))
         let zone = fixed.profiles[0].zones[0]
         #expect(fixed.profiles.count == 1)
         #expect(zone.frame == ZoneFrame(x: 0, y: 0, width: 1, height: ZoneFrame.minimumSize))
-        #expect(zone.fingers == 4 && zone.sensitivity == 0.25)
+        #expect(zone.gestures[0].fingers == 4 && zone.gestures[0].sensitivity == 0.25)
         #expect(Set(fixed.profiles[0].zones.map(\.id)).count == 5)
     }
 
@@ -83,8 +83,8 @@ private func temporaryStore() -> ConfigurationStore {
         #expect(throws: ConfigurationError.notAProfile) {
             try ConfigurationStore.importProfile(Data(#"{"schemaVersion": 1}"#.utf8))
         }
-        #expect(throws: ConfigurationError.newerVersion(2)) {
-            try ConfigurationStore.importProfile(Data(#"{"schemaVersion": 2}"#.utf8))
+        #expect(throws: ConfigurationError.newerVersion(3)) {
+            try ConfigurationStore.importProfile(Data(#"{"schemaVersion": 3}"#.utf8))
         }
     }
 
@@ -132,7 +132,7 @@ private func temporaryStore() -> ConfigurationStore {
                 Issue.record("expected a slide")
                 return
             }
-            #expect(zone.action.kind == action)
+            #expect(zone.binding.action.kind == action)
             #expect(output.isCapturing && output.isArmed && !output.hasFailed)
             // Most of the zone's height covers most of the range (64 steps).
             #expect((35...48).contains(level(output.events)))
@@ -153,7 +153,7 @@ private func temporaryStore() -> ConfigurationStore {
         let engine = GestureEngine(size: size)
         _ = engine.setZones([zone])
         let normal = level(slide(engine, x: 0.97, from: 0.8, to: 0.2).events)
-        zone.sensitivity = 2
+        zone.gestures[0].sensitivity = 2
         let fast = GestureEngine(size: size)
         _ = fast.setZones([zone])
         let doubled = level(slide(fast, x: 0.97, from: 0.8, to: 0.2).events)
@@ -163,7 +163,7 @@ private func temporaryStore() -> ConfigurationStore {
     @Test func disabledAndEmptyZonesAreIgnored() {
         var zones = Configuration.standard.profiles[0].zones
         zones[0].isEnabled = false
-        zones[1].action = .none
+        zones[1].gestures[0].action = .none
         let engine = GestureEngine(size: size)
         _ = engine.setZones(zones)
         #expect(slide(engine, x: 0.03, from: 0.8, to: 0.2).events.isEmpty)
@@ -177,7 +177,8 @@ private func temporaryStore() -> ConfigurationStore {
         let touch = TouchContact(id: 1, x: 0.8, y: 0.95, sizeInMillimeters: 8)
         let output = engine.frame(time: 1, contacts: [touch], modifiers: [], isSuppressed: false)
         #expect(output.isArmed)
-        #expect(engine.buttonDown(time: 1.1, modifiers: []).0 == .trigger(zones[4]))
+        let expected = Trigger(zone: zones[4].id, binding: zones[4].gestures[0])
+        #expect(engine.buttonDown(time: 1.1, modifiers: []).0 == .trigger(expected))
         #expect(engine.buttonDown(time: 1.2, modifiers: .shift).0 == .pass)
     }
 

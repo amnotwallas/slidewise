@@ -26,12 +26,23 @@ public struct TouchContact: Hashable, Identifiable, Sendable {
     }
 }
 
+/// The gesture of a zone that was recognized.
+public struct Trigger: Hashable, Sendable {
+    public var zone: Zone.ID
+    public var binding: GestureBinding
+
+    public init(zone: Zone.ID, binding: GestureBinding) {
+        self.zone = zone
+        self.binding = binding
+    }
+}
+
 public enum GestureEvent: Equatable, Sendable {
-    case slideBegan(Zone)
+    case slideBegan(Trigger)
     /// Positive steps point up or right.
-    case slideStepped(Zone, steps: Int)
-    case slideEnded(Zone)
-    case triggered(Zone)
+    case slideStepped(Trigger, steps: Int)
+    case slideEnded(Trigger)
+    case triggered(Trigger)
 }
 
 public struct EngineOutput: Equatable, Sendable {
@@ -47,13 +58,14 @@ public struct EngineOutput: Equatable, Sendable {
 
 public enum ButtonDecision: Equatable, Sendable {
     case pass, swallow
-    case trigger(Zone)
+    case trigger(Trigger)
 }
 
 /// Swift face of the Rust engine. Not thread safe; the owner serializes access.
 public final class GestureEngine {
     private let handle: OpaquePointer?
-    private var zones: [Zone] = []
+    /// The gestures known to the engine, by their number in it.
+    private var triggers: [Trigger] = []
 
     public init(size: TrackpadSize) {
         handle = sw_engine_new(Float(size.width), Float(size.height))
@@ -62,11 +74,10 @@ public final class GestureEngine {
     deinit { sw_engine_free(handle) }
 
     public func setZones(_ newZones: [Zone]) -> EngineOutput {
-        let active = newZones.filter(\.isActive)
-        let raw = active.enumerated().map { SWZone($1, id: UInt32($0)) }
+        let (active, raw) = newZones.engineZones
         // Convert first: the closing events refer to the previous zones.
         let output = convert(sw_engine_set_zones(handle, raw, raw.count))
-        zones = active
+        triggers = active
         return output
     }
 
@@ -92,25 +103,25 @@ public final class GestureEngine {
         let decision: ButtonDecision =
             switch result.decision {
             case 1: .swallow
-            case 2: zone(result.zone).map { .trigger($0) } ?? .pass
+            case 2: trigger(result.zone).map { .trigger($0) } ?? .pass
             default: .pass
             }
         return (decision, convert(result.output))
     }
 
-    private func zone(_ id: UInt32) -> Zone? {
-        zones.indices.contains(Int(id)) ? zones[Int(id)] : nil
+    private func trigger(_ id: UInt32) -> Trigger? {
+        triggers.indices.contains(Int(id)) ? triggers[Int(id)] : nil
     }
 
     private func convert(_ raw: SWOutput) -> EngineOutput {
         let slots = [raw.events.0, raw.events.1, raw.events.2, raw.events.3]
         let events = slots.prefix(Int(raw.event_count)).compactMap { event -> GestureEvent? in
-            guard let zone = zone(event.zone) else { return nil }
+            guard let trigger = trigger(event.zone) else { return nil }
             return switch event.kind {
-            case 0: .slideBegan(zone)
-            case 1: .slideStepped(zone, steps: Int(event.steps))
-            case 2: .slideEnded(zone)
-            default: .triggered(zone)
+            case 0: .slideBegan(trigger)
+            case 1: .slideStepped(trigger, steps: Int(event.steps))
+            case 2: .slideEnded(trigger)
+            default: .triggered(trigger)
             }
         }
         return EngineOutput(
@@ -119,12 +130,27 @@ public final class GestureEngine {
     }
 }
 
+extension [Zone] {
+    /// What the engine is told: one entry for every gesture that does something.
+    var engineZones: (triggers: [Trigger], raw: [SWZone]) {
+        var triggers: [Trigger] = []
+        var raw: [SWZone] = []
+        for zone in self where zone.isEnabled {
+            for binding in zone.gestures where binding.isActive {
+                raw.append(SWZone(binding, in: zone.frame, id: UInt32(triggers.count)))
+                triggers.append(Trigger(zone: zone.id, binding: binding))
+            }
+        }
+        return (triggers, raw)
+    }
+}
+
 extension SWZone {
-    init(_ zone: Zone, id: UInt32) {
+    init(_ binding: GestureBinding, in frame: ZoneFrame, id: UInt32) {
         self.init(
-            id: id, x: Float(zone.frame.x), y: Float(zone.frame.y),
-            width: Float(zone.frame.width), height: Float(zone.frame.height),
-            step: Float(zone.step), modifiers: zone.modifiers.rawValue,
-            gesture: zone.gesture.engineValue, fingers: UInt8(clamping: zone.fingers))
+            id: id, x: Float(frame.x), y: Float(frame.y),
+            width: Float(frame.width), height: Float(frame.height),
+            step: Float(binding.step), modifiers: binding.modifiers.rawValue,
+            gesture: binding.gesture.engineValue, fingers: UInt8(clamping: binding.fingers))
     }
 }

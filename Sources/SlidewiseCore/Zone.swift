@@ -82,15 +82,12 @@ public struct Modifiers: OptionSet, Codable, Hashable, Sendable {
     }
 }
 
-public struct Zone: Codable, Hashable, Identifiable, Sendable {
+/// One gesture of a zone and what it does.
+public struct GestureBinding: Codable, Hashable, Identifiable, Sendable {
     public static let sensitivityRange = 0.25...4.0
     public static let fingerRange = 1...4
 
     public var id: UUID
-    /// Empty when the interface should show a name derived from the action.
-    public var name: String
-    public var isEnabled: Bool
-    public var frame: ZoneFrame
     public var gesture: Gesture
     public var fingers: Int
     public var modifiers: Modifiers
@@ -101,14 +98,11 @@ public struct Zone: Codable, Hashable, Identifiable, Sendable {
     public var hapticFeedback: Bool
 
     public init(
-        id: UUID = UUID(), name: String = "", isEnabled: Bool = true, frame: ZoneFrame,
-        gesture: Gesture, fingers: Int = 1, modifiers: Modifiers = [], sensitivity: Double = 1,
-        action: Action, reverseAction: Action = .none, hapticFeedback: Bool = true
+        id: UUID = UUID(), gesture: Gesture, fingers: Int = 1, modifiers: Modifiers = [],
+        sensitivity: Double = 1, action: Action, reverseAction: Action = .none,
+        hapticFeedback: Bool = true
     ) {
         self.id = id
-        self.name = name
-        self.isEnabled = isEnabled
-        self.frame = frame
         self.gesture = gesture
         self.fingers = fingers
         self.modifiers = modifiers
@@ -123,9 +117,74 @@ public struct Zone: Codable, Hashable, Identifiable, Sendable {
         (action.isContinuous && gesture.isSlide ? 0.0125 : 0.1) / sensitivity
     }
 
-    /// Whether the engine needs to know about this zone.
-    var isActive: Bool {
-        isEnabled && (action != .none || (gesture.isSlide && reverseAction != .none))
+    /// Whether the engine needs to know about this gesture.
+    public var isActive: Bool {
+        action != .none || (gesture.isSlide && reverseAction != .none)
+    }
+
+    public var usesReverseAction: Bool { gesture.isSlide && !action.isBidirectional }
+
+    /// Forces values coming from a file into their supported ranges.
+    var sanitized: GestureBinding {
+        var copy = self
+        copy.fingers = min(max(fingers, Self.fingerRange.lowerBound), Self.fingerRange.upperBound)
+        copy.sensitivity = min(
+            max(sensitivity, Self.sensitivityRange.lowerBound), Self.sensitivityRange.upperBound)
+        return copy
+    }
+}
+
+/// An area of the trackpad and the gestures that start in it.
+public struct Zone: Codable, Hashable, Identifiable, Sendable {
+    public static let maximumGestures = 8
+
+    public var id: UUID
+    /// Empty when the interface should show a name derived from the actions.
+    public var name: String
+    public var isEnabled: Bool
+    public var frame: ZoneFrame
+    /// Never empty.
+    public var gestures: [GestureBinding]
+
+    public init(
+        id: UUID = UUID(), name: String = "", isEnabled: Bool = true, frame: ZoneFrame,
+        gestures: [GestureBinding]
+    ) {
+        self.id = id
+        self.name = name
+        self.isEnabled = isEnabled
+        self.frame = frame
+        self.gestures = gestures
+    }
+
+    /// A zone with a single gesture.
+    public init(
+        id: UUID = UUID(), name: String = "", isEnabled: Bool = true, frame: ZoneFrame,
+        gesture: Gesture, fingers: Int = 1, modifiers: Modifiers = [], sensitivity: Double = 1,
+        action: Action, reverseAction: Action = .none, hapticFeedback: Bool = true
+    ) {
+        self.init(
+            id: id, name: name, isEnabled: isEnabled, frame: frame,
+            gestures: [
+                GestureBinding(
+                    id: id, gesture: gesture, fingers: fingers, modifiers: modifiers,
+                    sensitivity: sensitivity, action: action, reverseAction: reverseAction,
+                    hapticFeedback: hapticFeedback)
+            ])
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, name, isEnabled, frame, gestures }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        isEnabled = try values.decode(Bool.self, forKey: .isEnabled)
+        frame = try values.decode(ZoneFrame.self, forKey: .frame)
+        // Up to version 1, a zone was its only gesture, stored beside its frame.
+        gestures =
+            try values.decodeIfPresent([GestureBinding].self, forKey: .gestures)
+            ?? [GestureBinding(from: decoder)]
     }
 
     /// Forces values coming from a file into their supported ranges.
@@ -133,9 +192,15 @@ public struct Zone: Codable, Hashable, Identifiable, Sendable {
         var copy = self
         copy.name = String(name.prefix(80))
         copy.frame = frame.clamped
-        copy.fingers = min(max(fingers, Self.fingerRange.lowerBound), Self.fingerRange.upperBound)
-        copy.sensitivity = min(
-            max(sensitivity, Self.sensitivityRange.lowerBound), Self.sensitivityRange.upperBound)
+        var seen = Set<UUID>()
+        copy.gestures = gestures.prefix(Self.maximumGestures).map { binding in
+            var binding = binding.sanitized
+            if !seen.insert(binding.id).inserted { binding.id = UUID() }
+            return binding
+        }
+        if copy.gestures.isEmpty {
+            copy.gestures = [GestureBinding(gesture: .doubleTap, action: .none)]
+        }
         return copy
     }
 }

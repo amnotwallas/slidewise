@@ -33,18 +33,20 @@ public struct ZoneIssue: Hashable, Sendable {
     public static func find(
         in zones: [Zone], native: NativeGestures, size: TrackpadSize
     ) -> [ZoneIssue] {
-        let active = zones.filter(\.isActive)
-        let raw = active.enumerated().map { SWZone($1, id: UInt32($0)) }
+        let (active, raw) = zones.engineZones
         var buffer = [SWIssue](
-            repeating: SWIssue(kind: 0, zone: 0, other: 0, has_other: false), count: 128)
+            repeating: SWIssue(kind: 0, zone: 0, other: 0, has_other: false), count: 256)
         let count = sw_validate(
             raw, raw.count, native.rawValue, Float(size.width), Float(size.height),
             &buffer, buffer.count)
+        // The engine sees every gesture apart: the same warning is shown once.
+        var seen = Set<ZoneIssue>()
         return buffer.prefix(count).compactMap { issue in
             guard let kind = Kind(rawValue: issue.kind) else { return nil }
-            return ZoneIssue(
-                kind: kind, zone: active[Int(issue.zone)].id,
-                other: issue.has_other ? active[Int(issue.other)].id : nil)
+            let found = ZoneIssue(
+                kind: kind, zone: active[Int(issue.zone)].zone,
+                other: issue.has_other ? active[Int(issue.other)].zone : nil)
+            return seen.insert(found).inserted ? found : nil
         }
     }
 }

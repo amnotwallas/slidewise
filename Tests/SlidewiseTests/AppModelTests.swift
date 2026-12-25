@@ -23,7 +23,7 @@ import Testing
 
     @Test func mediaZonesAreMarkedWithoutThePermission() {
         var zone = Zone.newButton
-        zone.action = Action(.nextTrack)
+        zone.gestures[0].action = Action(.nextTrack)
         #expect(zone.needsAccessibility && model.isBlocked(zone) == !model.hasAccessibility)
         zone.isEnabled = false
         #expect(!model.isBlocked(zone))

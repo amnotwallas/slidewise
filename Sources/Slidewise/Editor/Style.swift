@@ -11,8 +11,9 @@ extension Action.Kind {
         case .volume, .volumeUp, .volumeDown, .mute: .blue
         case .switchTab: .purple
         case .playPause, .nextTrack, .previousTrack: .pink
+        case .radialMenu: .cyan
         case .leftClick, .rightClick, .middleClick: .green
-        case .shortcut, .openApplication: .indigo
+        case .copy, .paste, .shortcut, .openApplication: .indigo
         case .windowLeftHalf, .windowRightHalf, .windowTopHalf, .windowBottomHalf,
             .windowMaximize, .windowCenter:
             .teal
@@ -21,10 +22,7 @@ extension Action.Kind {
 }
 
 extension Zone {
-    /// Follows the first direction that does something.
-    var color: Color {
-        (action == .none && usesReverseAction ? reverseAction : action).kind.color
-    }
+    var color: Color { mainGesture.mainAction.kind.color }
 }
 
 /// Liquid Glass where macOS has it, and a standard material elsewhere.

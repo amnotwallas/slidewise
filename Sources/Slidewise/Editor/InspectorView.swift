@@ -56,6 +56,12 @@ private struct ZoneInspector: View {
     let model: AppModel
     /// Its frame is empty. `LengthField` reads the real one.
     let zone: Zone
+    @State private var chosenGesture: GestureBinding.ID?
+
+    /// The gesture being edited. Undo can remove the one that was chosen.
+    private var binding: GestureBinding {
+        zone.gestures.first { $0.id == chosenGesture } ?? zone.gestures[0]
+    }
 
     private func bind<Value>(
         _ path: WritableKeyPath<Zone, Value>, key: String? = nil
@@ -65,18 +71,39 @@ private struct ZoneInspector: View {
             set: { value in model.updateZone(zone.id, key: key) { $0[keyPath: path] = value } })
     }
 
+    private func change(key: String? = nil, _ change: (inout GestureBinding) -> Void) {
+        model.updateGesture(binding.id, in: zone.id, key: key, change)
+    }
+
+    private func gestureValue<Value>(
+        _ path: WritableKeyPath<GestureBinding, Value>
+    ) -> Binding<Value> {
+        let binding = binding
+        return Binding(
+            get: { binding[keyPath: path] },
+            set: { value in change { $0[keyPath: path] = value } })
+    }
+
     var body: some View {
         Form {
             Section {
                 HStack(spacing: 10) {
-                    ActionTile(kind: zone.action.kind, size: 34)
+                    ActionTile(kind: zone.mainGesture.mainAction.kind, size: 34)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(zone.displayName).font(.headline)
-                        Text(zone.gesture.title).font(.callout).foregroundStyle(.secondary)
+                        Group {
+                            if zone.gestures.count == 1 {
+                                Text(zone.gestures[0].gesture.title)
+                            } else {
+                                Text("\(zone.gestures.count) gestures")
+                            }
+                        }
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                     }
                     .lineLimit(1)
                 }
-                .animation(.snappy, value: zone.action.kind)
+                .animation(.snappy, value: zone.mainGesture.mainAction.kind)
             }
             if model.isBlocked(zone) {
                 Section {
@@ -84,7 +111,11 @@ private struct ZoneInspector: View {
                         Button("Allow…") { model.requestAccessibility() }
                     } label: {
                         Label {
-                            Text("This zone will not work without the Accessibility permission.")
+                            if zone.gestures.allSatisfy(\.needsAccessibility) {
+                                Text("This zone will not work without the Accessibility permission.")
+                            } else {
+                                Text("Some of its gestures need the Accessibility permission.")
+                            }
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .symbolRenderingMode(.multicolor)
@@ -106,9 +137,12 @@ private struct ZoneInspector: View {
                 alignment
             }
             Section("Zone") {
-                TextField("Name", text: bind(\.name, key: "name"), prompt: Text(zone.action.title))
+                TextField(
+                    "Name", text: bind(\.name, key: "name"),
+                    prompt: Text(zone.mainGesture.mainAction.title))
                 Toggle("Enabled", isOn: bind(\.isEnabled))
             }
+            gestureList
             gestureSection
             actionSection
             Section {
@@ -122,15 +156,85 @@ private struct ZoneInspector: View {
         .formStyle(.grouped)
     }
 
+    private var gestureList: some View {
+        Section("Gestures in This Zone") {
+            if zone.gestures.count > 1 {
+                ForEach(zone.gestures) { item in
+                    Button {
+                        chosenGesture = item.id
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: item.gesture.symbol)
+                                .frame(width: 18)
+                                .foregroundStyle(item.mainAction.kind.color)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.gesture.title)
+                                Text(item.mainAction.title)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if item.fingers > 1 {
+                                Text("\(item.fingers) fingers")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(.tint)
+                                .opacity(item.id == binding.id ? 1 : 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(item.id == binding.id ? .isSelected : [])
+                }
+            }
+            HStack {
+                Menu("Add Gesture") {
+                    ForEach(SlidewiseCore.Gesture.allCases, id: \.self) { gesture in
+                        Button(gesture.title, systemImage: gesture.symbol) { add(gesture) }
+                    }
+                }
+                .fixedSize()
+                .disabled(zone.gestures.count >= Zone.maximumGestures)
+                Spacer()
+                if zone.gestures.count > 1 {
+                    Button("Remove Gesture", role: .destructive) {
+                        model.deleteGesture(binding.id, from: zone.id)
+                    }
+                }
+            }
+        }
+    }
+
+    private func add(_ gesture: SlidewiseCore.Gesture) {
+        let kind: Action.Kind =
+            switch gesture {
+            case .slideVertical, .slideHorizontal: .volume
+            case .swipeRight: .nextTrack
+            case .swipeLeft: .previousTrack
+            case .swipeUp: .volumeUp
+            case .swipeDown: .volumeDown
+            case .tap, .doubleTap: .playPause
+            case .longPress: .mute
+            case .click: .leftClick
+            }
+        let added = GestureBinding(
+            gesture: gesture, fingers: binding.fingers, modifiers: binding.modifiers,
+            action: Action(kind))
+        model.addGesture(added, to: zone.id)
+        chosenGesture = added.id
+    }
+
     private var gestureSection: some View {
         Section("Gesture") {
             Picker("Gesture", selection: gesture) {
-                ForEach(Gesture.allCases, id: \.self) {
+                ForEach(SlidewiseCore.Gesture.allCases, id: \.self) {
                     Label($0.title, systemImage: $0.symbol).tag($0)
                 }
             }
-            Picker("Fingers", selection: bind(\.fingers)) {
-                ForEach(Zone.fingerRange, id: \.self) { Text($0.formatted()).tag($0) }
+            Picker("Fingers", selection: gestureValue(\.fingers)) {
+                ForEach(GestureBinding.fingerRange, id: \.self) { Text($0.formatted()).tag($0) }
             }
             .pickerStyle(.segmented)
             LabeledContent("Modifiers") {
@@ -143,15 +247,13 @@ private struct ZoneInspector: View {
                     }
                 }
             }
-            if zone.gesture.moves {
+            if binding.gesture.moves {
                 LabeledContent {
                     Slider(
                         value: Binding(
-                            get: { log2(zone.sensitivity) },
+                            get: { log2(binding.sensitivity) },
                             set: { value in
-                                model.updateZone(zone.id, key: "sensitivity") {
-                                    $0.sensitivity = exp2(value)
-                                }
+                                change(key: "sensitivity") { $0.sensitivity = exp2(value) }
                             }), in: -2...2
                     ) {
                         Text("Sensitivity")
@@ -167,15 +269,15 @@ private struct ZoneInspector: View {
     }
 
     private var sensitivity: String {
-        zone.sensitivity.formatted(.percent.precision(.fractionLength(0)))
+        binding.sensitivity.formatted(.percent.precision(.fractionLength(0)))
     }
 
     /// Changing the gesture may leave the action without meaning.
     private var gesture: Binding<SlidewiseCore.Gesture> {
         Binding(
-            get: { zone.gesture },
+            get: { binding.gesture },
             set: { value in
-                model.updateZone(zone.id) {
+                change {
                     $0.gesture = value
                     if !Action.kinds(for: value).contains($0.action.kind) { $0.action = .none }
                 }
@@ -184,9 +286,9 @@ private struct ZoneInspector: View {
 
     private func contains(_ modifier: Modifiers) -> Binding<Bool> {
         Binding(
-            get: { zone.modifiers.contains(modifier) },
+            get: { binding.modifiers.contains(modifier) },
             set: { isOn in
-                model.updateZone(zone.id) {
+                change {
                     if isOn { $0.modifiers.insert(modifier) } else { $0.modifiers.remove(modifier) }
                 }
             })
@@ -194,21 +296,22 @@ private struct ZoneInspector: View {
 
     private var actionSection: some View {
         Section("Action") {
-            if zone.usesReverseAction {
-                let isVertical = zone.gesture == .slideVertical
+            if binding.usesReverseAction {
+                let isVertical = binding.gesture == .slideVertical
                 ActionEditor(
-                    title: isVertical ? "Up" : "Right", action: bind(\.action),
-                    kinds: Action.kinds(for: zone.gesture))
+                    title: isVertical ? "Up" : "Right", action: gestureValue(\.action),
+                    kinds: Action.kinds(for: binding.gesture))
                 ActionEditor(
-                    title: isVertical ? "Down" : "Left", action: bind(\.reverseAction),
-                    kinds: Action.kinds(for: .tap))
+                    title: isVertical ? "Down" : "Left", action: gestureValue(\.reverseAction),
+                    kinds: Action.kinds(for: .tap).filter { $0 != .radialMenu })
             } else {
                 ActionEditor(
-                    title: "Action", action: bind(\.action),
-                    kinds: Action.kinds(for: zone.gesture))
+                    title: "Action", action: gestureValue(\.action),
+                    kinds: Action.kinds(for: binding.gesture))
             }
-            Toggle("Haptic feedback", isOn: bind(\.hapticFeedback))
+            Toggle("Haptic feedback", isOn: gestureValue(\.hapticFeedback))
         }
+        .id(binding.id)
     }
 
     private var alignment: some View {
@@ -335,7 +438,7 @@ extension Modifiers {
 }
 
 /// Picks an action and, when it needs one, its shortcut or application.
-private struct ActionEditor: View {
+struct ActionEditor: View {
     let title: LocalizedStringKey
     @Binding var action: Action
     let kinds: [Action.Kind]
@@ -380,8 +483,9 @@ private struct ActionEditor: View {
 }
 
 /// A button that records the next key combination.
-private struct ShortcutRecorder: View {
+struct ShortcutRecorder: View {
     @Binding var shortcut: Shortcut?
+    var onRecording: (Bool) -> Void = { _ in }
     @State private var monitor: Any?
 
     var body: some View {
@@ -401,6 +505,7 @@ private struct ShortcutRecorder: View {
     }
 
     private func start() {
+        onRecording(true)
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let modifiers = Modifiers(CGEventFlags(rawValue: UInt64(event.modifierFlags.rawValue)))
             if event.keyCode != 53 || !modifiers.isEmpty {
@@ -412,7 +517,10 @@ private struct ShortcutRecorder: View {
     }
 
     private func stop() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+            onRecording(false)
+        }
         monitor = nil
     }
 }

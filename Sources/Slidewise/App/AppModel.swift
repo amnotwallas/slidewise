@@ -29,6 +29,9 @@ final class AppModel {
     }
     var selectedZoneID: Zone.ID?
 
+    /// The gesture of the active zone that was recognized.
+    private(set) var activeGestureID: GestureBinding.ID?
+
     // Test mode.
     var isTesting = false { didSet { if isTesting != oldValue { testingChanged() } } }
     private(set) var contacts: [TouchContact] = []
@@ -239,8 +242,11 @@ final class AppModel {
         let profile =
             isTesting ? selectedProfile : configuration.activeProfile(for: Self.frontmostApplication)
         // Without permission these could only be recognized to no effect.
-        let zones = (profile?.zones ?? []).filter {
-            hasAccessibility || isTesting || !$0.needsAccessibility
+        var zones = profile?.zones ?? []
+        if !hasAccessibility, !isTesting {
+            for index in zones.indices {
+                zones[index].gestures.removeAll(where: \.needsAccessibility)
+            }
         }
         pipeline.setZones(
             isPaused && !isTesting ? [] : zones,
@@ -277,6 +283,7 @@ final class AppModel {
     private func testingChanged() {
         contacts = []
         activeZoneID = nil
+        activeGestureID = nil
         lastRecognized = nil
         let observer: @Sendable (TouchSnapshot) -> Void = { [weak self] snapshot in
             DispatchQueue.main.async {
@@ -300,22 +307,27 @@ final class AppModel {
         for event in snapshot.events {
             highlightTask?.cancel()
             switch event {
-            case .slideBegan(let zone):
-                activeZoneID = zone.id
+            case .slideBegan(let trigger):
+                activeZoneID = trigger.zone
+                activeGestureID = trigger.binding.id
                 slideSteps = 0
-            case .slideStepped(let zone, let steps):
+            case .slideStepped(let trigger, let steps):
+                let binding = trigger.binding
                 let isForward = steps > 0
                 let action =
-                    isForward || zone.action.isBidirectional ? zone.action : zone.reverseAction
-                lastRecognized = "\(action.title) \(zone.gesture.arrow(isForward: isForward))"
+                    isForward || binding.action.isBidirectional
+                    ? binding.action : binding.reverseAction
+                lastRecognized = "\(action.title) \(binding.gesture.arrow(isForward: isForward))"
                 lastRecognizedKind = action.kind
                 slideSteps += steps
                 if !action.isContinuous { recognitionCount += 1 }
             case .slideEnded: activeZoneID = nil
-            case .triggered(let zone):
-                activeZoneID = zone.id
-                lastRecognized = "\(zone.gesture.title): \(zone.action.title)"
-                lastRecognizedKind = zone.action.kind
+            case .triggered(let trigger):
+                let binding = trigger.binding
+                activeZoneID = trigger.zone
+                activeGestureID = binding.id
+                lastRecognized = "\(binding.gesture.title): \(binding.action.title)"
+                lastRecognizedKind = binding.action.kind
                 recognitionCount += 1
                 highlightTask = Task {
                     try? await Task.sleep(for: .milliseconds(400))
@@ -406,6 +418,38 @@ final class AppModel {
         selectedZoneID = zone.id
     }
 
+    func addMediaControls() {
+        guard (selectedProfile?.zones.count ?? 0) < Profile.maximumZones else { return }
+        var added: Zone.ID?
+        editProfile { added = $0.addMediaControls(named: String(localized: "Media Controls")) }
+        selectedZoneID = added
+    }
+
+    func updateGesture(
+        _ gesture: GestureBinding.ID, in zone: Zone.ID, key: String? = nil,
+        _ change: (inout GestureBinding) -> Void
+    ) {
+        updateZone(zone, key: key.map { "\($0)-\(gesture)" }) { zone in
+            guard let index = zone.gestures.firstIndex(where: { $0.id == gesture }) else { return }
+            change(&zone.gestures[index])
+        }
+    }
+
+    func addGesture(_ gesture: GestureBinding, to zone: Zone.ID) {
+        updateZone(zone) { zone in
+            guard zone.gestures.count < Zone.maximumGestures else { return }
+            zone.gestures.append(gesture)
+        }
+    }
+
+    /// A zone keeps at least one gesture.
+    func deleteGesture(_ gesture: GestureBinding.ID, from zone: Zone.ID) {
+        updateZone(zone) { zone in
+            guard zone.gestures.count > 1 else { return }
+            zone.gestures.removeAll { $0.id == gesture }
+        }
+    }
+
     func duplicateZone(_ id: Zone.ID) {
         guard var zone = selectedProfile?.zones.first(where: { $0.id == id }) else { return }
         zone.id = UUID()
@@ -434,6 +478,7 @@ final class AppModel {
         profile.name = name
         profile.bundleIdentifier = bundleIdentifier
         profile.isEnabled = true
+        profile.radialMenu = nil
         edit { $0.profiles.append(profile) }
         selectedProfileID = profile.id
     }
@@ -525,11 +570,6 @@ final class AppModel {
 }
 
 extension Zone {
-    /// Whether the zone can only work with the Accessibility permission.
-    var needsAccessibility: Bool {
-        gesture == .click || action.needsAccessibility
-            || (usesReverseAction && reverseAction.needsAccessibility)
-    }
-
-    var usesReverseAction: Bool { gesture.isSlide && !action.isBidirectional }
+    /// Whether some of the zone only works with the Accessibility permission.
+    var needsAccessibility: Bool { gestures.contains(where: \.needsAccessibility) }
 }

@@ -54,6 +54,8 @@ final class InputPipeline: @unchecked Sendable {
     private var scheduledDeadline: TimeInterval?
     private var ignoresTyping = true
     private var observer: (@Sendable (TouchSnapshot) -> Void)?
+    /// While the radial menu is open, new touches and clicks only control it.
+    private var isSuspended = false
 
     /// `modifiers` reads the keys held down; tests replace it.
     init(
@@ -93,6 +95,10 @@ final class InputPipeline: @unchecked Sendable {
         }
     }
 
+    func setSuspended(_ value: Bool) {
+        lock.withLock { isSuspended = value }
+    }
+
     func setTap(_ newTap: EventTap?) {
         let old = lock.withLock {
             defer { tap = newTap; isTapEnabled = false; overrides = [:] }
@@ -119,7 +125,7 @@ final class InputPipeline: @unchecked Sendable {
                     < Self.typingGuard
             return engine.frame(
                 time: now, contacts: contacts, modifiers: modifiers(),
-                isSuppressed: isTyping)
+                isSuppressed: isTyping || isSuspended)
         }
     }
 
@@ -268,15 +274,18 @@ final class InputPipeline: @unchecked Sendable {
         let button: CGMouseButton = type == .leftMouseDown ? .left : .right
         var decision = ButtonDecision.pass
         process { engine in
-            let (result, output) = engine.buttonDown(
+            let (raw, output) = engine.buttonDown(
                 time: Self.now, modifiers: Modifiers(event.flags))
+            // A click on the open menu must reach it, whatever zone it is in.
+            var result = raw
+            if isSuspended, case .trigger = raw { result = .pass }
             decision = result
             // While testing, native clicks are observed but never changed.
             switch observer == nil ? result : .pass {
             case .pass: overrides[button] = nil
             case .swallow: overrides[button] = .swallow
-            case .trigger(let zone):
-                if let target = zone.action.mouseButton {
+            case .trigger(let trigger):
+                if let target = trigger.binding.action.mouseButton {
                     overrides[button] = target == button ? nil : .replace(target)
                 } else {
                     overrides[button] = .swallow
@@ -284,13 +293,13 @@ final class InputPipeline: @unchecked Sendable {
             }
             return output
         }
-        if case .trigger(let zone) = decision {
-            log.debug("Click zone: \(zone.action.kind.rawValue, privacy: .public)")
+        if case .trigger(let trigger) = decision {
+            log.debug("Click zone: \(trigger.binding.action.kind.rawValue, privacy: .public)")
             // Clicks are delivered by rewriting this event; the rest are performed.
             if let observer = lock.withLock({ observer }) {
-                observer(TouchSnapshot(contacts: nil, events: [.triggered(zone)]))
-            } else if zone.action.mouseButton == nil {
-                perform(.triggered(zone))
+                observer(TouchSnapshot(contacts: nil, events: [.triggered(trigger)]))
+            } else if trigger.binding.action.mouseButton == nil {
+                perform(.triggered(trigger))
             }
         }
         return rewrite(event, type, override: lock.withLock { overrides[button] })

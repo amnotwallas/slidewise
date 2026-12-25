@@ -19,13 +19,25 @@ enum KeyNames {
         kVK_F18: "F18", kVK_F19: "F19", kVK_F20: "F20",
     ]
 
+    nonisolated static let functionKeys: Set<Int> = [
+        kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10, kVK_F11,
+        kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20,
+    ]
+
     static func name(for keyCode: UInt16) -> String {
         if keyCode == UInt16(kVK_Space) { return String(localized: "Space") }
         return special[Int(keyCode)] ?? character(for: keyCode)
             ?? String(localized: "Key \(Int(keyCode))")
     }
 
-    private static func character(for keyCode: UInt16) -> String? {
+    /// The key that types a letter while Command is held, which some layouts
+    /// move. `fallback` is its place on an ANSI keyboard.
+    static func keyCode(forCommand letter: String, fallback: Int) -> UInt16 {
+        (0..<UInt16(128)).first { character(for: $0, modifiers: cmdKey) == letter }
+            ?? UInt16(fallback)
+    }
+
+    private static func character(for keyCode: UInt16, modifiers: Int = 0) -> String? {
         guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
             let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
         else { return nil }
@@ -38,7 +50,8 @@ enum KeyNames {
                 return OSStatus(paramErr)
             }
             return UCKeyTranslate(
-                layout, keyCode, UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
+                layout, keyCode, UInt16(kUCKeyActionDisplay), UInt32(modifiers >> 8),
+                UInt32(LMGetKbdType()),
                 OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeys, characters.count, &length,
                 &characters)
         }

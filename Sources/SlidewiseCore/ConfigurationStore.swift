@@ -29,7 +29,10 @@ public struct ConfigurationStore: Sendable {
             return .firstLaunch(.standard)
         }
         do {
-            return .loaded(try Self.decode(Data(contentsOf: fileURL)))
+            let data = try Data(contentsOf: fileURL)
+            let configuration = try Self.decode(data)
+            keepOlderVersion(data)
+            return .loaded(configuration)
         } catch {
             let stamp = Int(Date().timeIntervalSince1970)
             let backup = fileURL.deletingLastPathComponent()
@@ -37,6 +40,17 @@ public struct ConfigurationStore: Sendable {
             let copied = (try? FileManager.default.copyItem(at: fileURL, to: backup)) != nil
             return .recovered(.standard, backup: copied ? backup : nil)
         }
+    }
+
+    /// Before a file of an earlier version is replaced, a copy of it is kept
+    /// for whoever goes back to the app that wrote it.
+    private func keepOlderVersion(_ data: Data) {
+        guard let version = try? Self.version(of: data), version < Configuration.currentVersion
+        else { return }
+        let backup = fileURL.deletingLastPathComponent()
+            .appending(path: "configuration.v\(version)-backup.json")
+        guard !FileManager.default.fileExists(atPath: backup.path) else { return }
+        try? data.write(to: backup, options: .atomic)
     }
 
     public func save(_ configuration: Configuration) throws {
@@ -81,12 +95,17 @@ public struct ConfigurationStore: Sendable {
 
     /// Checked first, because a newer file may not decode with today's types.
     private static func checkVersion(_ data: Data) throws {
+        let version = try version(of: data)
+        if version > Configuration.currentVersion {
+            throw ConfigurationError.newerVersion(version)
+        }
+    }
+
+    private static func version(of data: Data) throws -> Int {
         struct Header: Decodable { var schemaVersion: Int }
         guard let header = try? JSONDecoder().decode(Header.self, from: data) else {
             throw ConfigurationError.notAProfile
         }
-        if header.schemaVersion > Configuration.currentVersion {
-            throw ConfigurationError.newerVersion(header.schemaVersion)
-        }
+        return header.schemaVersion
     }
 }
