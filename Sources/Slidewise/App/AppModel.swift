@@ -318,13 +318,14 @@ final class AppModel {
                 symbol: item.symbolName, applicationIcon: item.applicationIcon,
                 tint: NSColor(item.action.kind.color))
         }
-        pipeline?.setSuspended(true)
         radialMenu.open(entries) { [weak self] index in
             guard let self, items.indices.contains(index), entries[index].problem == nil else {
                 return
             }
             performer?.perform(items[index].action)
         }
+        // Closing it resumes the gestures.
+        pipeline?.setSuspended(radialMenu.isOpen)
     }
 
     private func updateRadialTriggers() {

@@ -29,6 +29,7 @@ final class RadialMenuPanel: NSPanel {
         // Set explicitly, so that the gaps between items do not pass clicks on.
         ignoresMouseEvents = false
         hidesOnDeactivate = false
+        canHide = false
         isReleasedWhenClosed = false
         animationBehavior = .none
         contentView = content

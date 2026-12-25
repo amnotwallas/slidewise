@@ -37,8 +37,12 @@ import Testing
         #expect(session().clicked(at: point(3), after: 0.1) == .choose(3))
         #expect(session().clicked(at: center, after: 1) == .cancel)
         #expect(session().clicked(at: point(3, distance: 300), after: 0.1) == .cancel)
-        // The tap that opened the menu may arrive as a click right after.
+        // The tap that opened the menu may arrive as a click right after, also
+        // over an item when the menu had to move away from the edge of a screen.
         #expect(session().clicked(at: center, after: 0.1) == .stay)
+        let shifted = RadialSession(center: center, pointer: point(2), count: 6)
+        #expect(shifted.clicked(at: point(2), after: 0.1) == .stay)
+        #expect(shifted.clicked(at: point(2), after: 1) == .choose(2))
     }
 
     @Test func releasingChoosesOnlyAfterPointing() {

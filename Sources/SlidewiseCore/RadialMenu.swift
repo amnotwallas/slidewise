@@ -78,7 +78,7 @@ public struct RadialSession: Sendable {
     public static let outerRadius = 170.0
     /// The pointer must move this far before releasing a button chooses.
     public static let releaseTravel = 20.0
-    /// Right after opening, a click at the center is the tap that opened it.
+    /// Right after opening, a click that has not moved is the tap that opened it.
     public static let guardTime = 0.4
 
     public enum Outcome: Equatable, Sendable {
@@ -118,8 +118,8 @@ public struct RadialSession: Sendable {
     }
 
     public func clicked(at point: CGPoint, after elapsed: TimeInterval) -> Outcome {
-        if let index = item(at: point) { return .choose(index) }
-        let atCenter = hypot(point.x - center.x, point.y - center.y) < Self.innerRadius
-        return atCenter && elapsed < Self.guardTime ? .stay : .cancel
+        let isStill = hypot(point.x - origin.x, point.y - origin.y) < Self.releaseTravel
+        if isStill, elapsed < Self.guardTime { return .stay }
+        return item(at: point).map { .choose($0) } ?? .cancel
     }
 }

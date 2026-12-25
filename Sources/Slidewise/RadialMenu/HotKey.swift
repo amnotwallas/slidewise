@@ -22,7 +22,10 @@ final class HotKey {
             UInt32(keyCode), modifiers.carbonFlags,
             EventHotKeyID(signature: OSType(EventPoster.signature), id: identifier),
             GetApplicationEventTarget(), 0, &reference)
-        guard status == noErr else { return nil }
+        guard status == noErr else {
+            log.error("Hot key \(keyCode) not registered: \(status)")
+            return nil
+        }
         Self.actions[identifier] = action
     }
 
