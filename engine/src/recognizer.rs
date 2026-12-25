@@ -21,6 +21,13 @@ pub const DOUBLE_TAP_GAP_S: f64 = 0.30;
 pub const LONG_PRESS_S: f64 = 0.50;
 /// Window in which the fingers of one gesture may land or lift.
 pub const SETTLE_S: f64 = 0.12;
+/// A swipe is a flick: its travel must be covered this soon after the fingers
+/// start to move. Slower movements are left to the pointer.
+pub const SWIPE_MAX_S: f64 = 0.50;
+/// Stricter limits for a slide that shares its place with a gesture along the
+/// other axis, so the curved start of a swipe does not begin the slide.
+pub const CONTESTED_ACTIVATION_MM: f32 = 4.5;
+pub const CONTESTED_DOMINANCE: f32 = 2.0;
 /// A slide is never recognized earlier, so a second finger can still land.
 pub const MIN_SLIDE_S: f64 = 0.03;
 /// Contacts with a longer major axis are treated as a palm.
@@ -86,6 +93,8 @@ enum State {
         started: f64,
         fingers: Vec<Finger>,
         first_lift: Option<f64>,
+        /// When the fingers first left the tap slop.
+        moved_at: Option<f64>,
     },
     Sliding {
         zone: Zone,
@@ -205,6 +214,7 @@ impl Recognizer {
                     started: time,
                     fingers: contacts.iter().filter(valid).map(new_finger).collect(),
                     first_lift: None,
+                    moved_at: None,
                 };
             }
             return self.output(events);
@@ -269,6 +279,7 @@ impl Recognizer {
             started,
             fingers,
             first_lift,
+            moved_at,
         } = &mut self.state
         else {
             return;
@@ -308,12 +319,22 @@ impl Recognizer {
         let current = centroid(fingers.iter().map(|f| f.last));
         let (dx, dy) = surface.delta_mm(origin, current);
         let travel = dx.hypot(dy);
+        if travel > TAP_SLOP_MM {
+            moved_at.get_or_insert(time);
+        }
+        let is_quick = moved_at.is_none_or(|since| time - since <= SWIPE_MAX_S);
 
         // Fast slides cover a lot in few frames: decide nothing before that time.
         let is_settled = time - started >= MIN_SLIDE_S;
         if travel >= ACTIVATION_MM && is_settled {
             if let Some(zone) = self.best(&fingers, |z| {
-                z.gesture.moves() && follows(z.gesture, dx, dy) && self.travelled_enough(z, dx, dy)
+                if z.gesture.is_slide() {
+                    self.slide_starts(z, &fingers, dx, dy)
+                } else {
+                    is_quick
+                        && follows(z.gesture, dx, dy, AXIS_DOMINANCE)
+                        && self.travelled_enough(z, dx, dy)
+                }
             }) {
                 self.flush_pending(events);
                 if zone.gesture.is_slide() {
@@ -334,10 +355,17 @@ impl Recognizer {
             }
         }
         if travel >= GIVE_UP_MM && is_settled {
-            let swipe_possible = self
-                .best(&fingers, |z| z.gesture.is_swipe() && follows(z.gesture, dx, dy))
+            let still_possible = self
+                .best(&fingers, |z| match z.gesture.is_swipe() {
+                    true => is_quick && follows(z.gesture, dx, dy, AXIS_DOMINANCE),
+                    // A contested slide needs longer than the others.
+                    false => {
+                        travel < CONTESTED_ACTIVATION_MM
+                            && follows(z.gesture, dx, dy, AXIS_DOMINANCE)
+                    }
+                })
                 .is_some();
-            if !swipe_possible {
+            if !still_possible {
                 return self.ignore(events);
             }
         }
@@ -435,6 +463,7 @@ impl Recognizer {
             started,
             fingers,
             first_lift: None,
+            ..
         } = &self.state
         else {
             return;
@@ -522,6 +551,20 @@ impl Recognizer {
             })
     }
 
+    fn slide_starts(&self, zone: &Zone, fingers: &[Finger], dx: f32, dy: f32) -> bool {
+        let contested = self
+            .best(fingers, |other| {
+                other.gesture.moves() && other.gesture.is_vertical() != zone.gesture.is_vertical()
+            })
+            .is_some();
+        if contested {
+            dx.hypot(dy) >= CONTESTED_ACTIVATION_MM
+                && follows(zone.gesture, dx, dy, CONTESTED_DOMINANCE)
+        } else {
+            follows(zone.gesture, dx, dy, AXIS_DOMINANCE)
+        }
+    }
+
     fn travelled_enough(&self, zone: &Zone, dx: f32, dy: f32) -> bool {
         if zone.gesture.is_slide() {
             return true;
@@ -584,6 +627,7 @@ impl Recognizer {
                 started,
                 fingers,
                 first_lift: None,
+                ..
             } if self.is_still(fingers) => self
                 .best(fingers, |z| z.gesture == Gesture::LongPress)
                 .map(|_| started + LONG_PRESS_S),
@@ -614,9 +658,9 @@ fn centroid(points: impl Iterator<Item = Point>) -> Point {
 }
 
 /// Whether a displacement clearly runs along the gesture's direction.
-fn follows(gesture: Gesture, dx: f32, dy: f32) -> bool {
-    let vertical = dy.abs() >= dx.abs() * AXIS_DOMINANCE;
-    let horizontal = dx.abs() >= dy.abs() * AXIS_DOMINANCE;
+fn follows(gesture: Gesture, dx: f32, dy: f32, dominance: f32) -> bool {
+    let vertical = dy.abs() >= dx.abs() * dominance;
+    let horizontal = dx.abs() >= dy.abs() * dominance;
     match gesture {
         Gesture::SlideVertical => vertical,
         Gesture::SlideHorizontal => horizontal,

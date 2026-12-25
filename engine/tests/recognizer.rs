@@ -622,3 +622,121 @@ fn random_sequences_keep_the_invariants() {
         );
     }
 }
+
+// MARK: Several gestures in one place
+
+const SIDE: Rect = Rect { x: 0.8, y: 0.2, width: 0.2, height: 0.6 };
+
+/// The multimedia set: swipes, a double tap and a slide sharing one zone.
+fn media() -> Vec<Zone> {
+    vec![
+        zone(1, SIDE, Gesture::SlideVertical),
+        // The travel the app asks for by default, a tenth of the width.
+        Zone { step: 0.1, ..zone(2, SIDE, Gesture::SwipeLeft) },
+        Zone { step: 0.1, ..zone(3, SIDE, Gesture::SwipeRight) },
+        zone(4, SIDE, Gesture::DoubleTap),
+    ]
+}
+
+#[test]
+fn each_direction_in_a_shared_zone_runs_only_its_own_gesture() {
+    for (dx, expected) in [(-0.3, 2), (0.12, 3)] {
+        let mut s = Sim::new(&media());
+        s.down(1, 0.85, 0.5);
+        s.drag(dx, 0.0, 20);
+        s.up(1);
+        s.wait(1.0);
+        assert_eq!(s.events, [Event::Triggered { zone: expected }]);
+    }
+    for dy in [-0.3, 0.3] {
+        let mut s = Sim::new(&media());
+        s.down(1, 0.9, 0.5);
+        s.drag(0.0, dy, 30);
+        s.up(1);
+        s.wait(1.0);
+        assert_eq!(s.events.first(), Some(&Event::SlideBegan { zone: 1 }));
+        assert!(s.triggered().is_empty());
+        assert_eq!(s.steps() > 0, dy < 0.0);
+    }
+    let mut s = Sim::new(&media());
+    s.tap(0.9, 0.5);
+    s.wait(0.08);
+    s.tap(0.9, 0.5);
+    s.wait(1.0);
+    assert_eq!(s.events, [Event::Triggered { zone: 4 }]);
+}
+
+#[test]
+fn a_single_tap_in_a_shared_zone_does_nothing() {
+    let mut s = Sim::new(&media());
+    s.tap(0.9, 0.5);
+    s.wait(1.0);
+    assert!(s.events.is_empty());
+}
+
+/// A finger does not move in a straight line from its first millimeter.
+#[test]
+fn a_swipe_with_a_curved_start_does_not_begin_the_slide() {
+    let mut s = Sim::new(&media());
+    s.down(1, 0.95, 0.5);
+    // 2.2 mm mostly upward, then clearly to the left.
+    s.drag(-0.010, -0.030, 6);
+    s.drag(-0.20, -0.005, 20);
+    s.up(1);
+    assert_eq!(s.events, [Event::Triggered { zone: 2 }]);
+}
+
+#[test]
+fn a_diagonal_in_a_shared_zone_does_nothing() {
+    let mut s = Sim::new(&media());
+    s.down(1, 0.9, 0.6);
+    s.drag(-0.15, -0.25, 30);
+    s.drag(-0.2, 0.0, 30);
+    s.up(1);
+    assert!(s.events.is_empty(), "{:?}", s.events);
+}
+
+#[test]
+fn a_slow_movement_is_the_pointer_not_a_swipe() {
+    let mut s = Sim::new(&media());
+    s.down(1, 0.95, 0.5);
+    // 24 mm at 10 mm/s: far enough for a swipe, much too slow for one.
+    s.drag(-0.10, 0.0, 150);
+    s.drag(-0.10, 0.0, 10);
+    s.up(1);
+    assert!(s.events.is_empty(), "{:?}", s.events);
+}
+
+#[test]
+fn a_finger_may_rest_before_swiping() {
+    let mut s = Sim::new(&media());
+    s.down(1, 0.95, 0.5);
+    s.hold(1.0);
+    s.drag(-0.2, 0.0, 20);
+    assert_eq!(s.triggered(), [2]);
+}
+
+#[test]
+fn a_swipe_fires_once_however_far_the_finger_goes() {
+    let mut s = Sim::new(&media());
+    s.down(1, 0.95, 0.5);
+    s.drag(-0.6, 0.0, 30);
+    s.drag(0.6, 0.0, 30);
+    s.drag(0.0, -0.3, 30);
+    s.up(1);
+    s.wait(1.0);
+    assert_eq!(s.events, [Event::Triggered { zone: 2 }]);
+}
+
+#[test]
+fn gestures_with_another_number_of_fingers_stay_separate() {
+    let mut zones = media();
+    zones.push(Zone { fingers: 2, ..zone(5, SIDE, Gesture::SwipeLeft) });
+    let mut s = Sim::new(&zones);
+    s.down(1, 0.95, 0.4);
+    s.down(2, 0.95, 0.6);
+    s.drag(-0.2, 0.0, 20);
+    s.up(1);
+    s.up(2);
+    assert_eq!(s.events, [Event::Triggered { zone: 5 }]);
+}
