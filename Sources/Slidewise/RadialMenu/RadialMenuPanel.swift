@@ -32,7 +32,19 @@ final class RadialMenuPanel: NSPanel {
         canHide = false
         isReleasedWhenClosed = false
         animationBehavior = .none
+        // For the pointer while Slidewise itself is in front.
+        acceptsMouseMovedEvents = true
         contentView = content
+    }
+
+    /// Ready to be shown around `center`, even while it was still fading out.
+    func reset(to center: CGPoint) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            animator().alphaValue = 1
+        }
+        ignoresMouseEvents = false
+        setFrameOrigin(NSPoint(x: center.x - frame.width / 2, y: center.y - frame.height / 2))
     }
 
     override var canBecomeKey: Bool { false }
@@ -48,6 +60,7 @@ final class RadialMenuView: NSView {
     /// Called with a click, in screen coordinates.
     var onClick: (CGPoint) -> Void = { _ in }
     private(set) var highlighted: Int?
+    var count: Int { entries.count }
 
     private let entries: [RadialEntry]
     /// Everything that grows when the menu opens.
@@ -57,7 +70,7 @@ final class RadialMenuView: NSView {
     private let caption = NSTextField(labelWithString: "")
     private let reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
-    init(entries: [RadialEntry], appearance: NSAppearance, scale: CGFloat) {
+    init(entries: [RadialEntry], appearance: NSAppearance) {
         self.entries = entries
         super.init(frame: NSRect(x: 0, y: 0, width: Self.side, height: Self.side))
         self.appearance = appearance
@@ -152,6 +165,11 @@ final class RadialMenuView: NSView {
         group.duration = 0.14
         group.timingFunction = CAMediaTimingFunction(name: .easeOut)
         stage.layer?.add(group, forKey: "open")
+    }
+
+    /// As it was before the pointer touched it.
+    func reset() {
+        highlight(nil)
     }
 
     func highlight(_ index: Int?) {

@@ -3,22 +3,28 @@ import Foundation
 
 /// Takes one button of the mouse for the radial menu: applications stop
 /// receiving it. Needs the Accessibility permission. It sees no other button
-/// than the middle and side ones, and never the movement of the pointer.
+/// than the middle and side ones, and follows the pointer only while this one
+/// is held.
 final class MouseButtonTrigger: @unchecked Sendable {
+    enum Change { case pressed, moved, released }
+
     private var tap: EventTap?
 
-    /// `onChange` receives whether the button went down.
-    init?(button: Int, onChange: @escaping @MainActor @Sendable (Bool) -> Void) {
+    init?(button: Int, onChange: @escaping @MainActor @Sendable (Change) -> Void) {
         let tap = EventTap(
             types: [.otherMouseDown, .otherMouseUp, .otherMouseDragged],
             handler: { type, event in
                 guard event.getIntegerValueField(.mouseEventButtonNumber) == Int64(button),
                     event.getIntegerValueField(.eventSourceUserData) != EventPoster.signature
                 else { return event }
-                if type != .otherMouseDragged {
-                    DispatchQueue.main.async {
-                        MainActor.assumeIsolated { onChange(type == .otherMouseDown) }
+                let change: Change =
+                    switch type {
+                    case .otherMouseDown: .pressed
+                    case .otherMouseUp: .released
+                    default: .moved
                     }
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { onChange(change) }
                 }
                 return nil
             },

@@ -2,8 +2,9 @@ import AppKit
 import Carbon.HIToolbox
 import SlidewiseCore
 
-/// Shows the radial menu around the pointer and reports what was chosen.
-/// Nothing stays allocated while it is closed.
+/// Shows the radial menu around the pointer and reports what was chosen. The
+/// window of the last menu is kept, hidden, so that showing it again is
+/// immediate. Nothing runs while it is closed.
 @MainActor
 final class RadialMenuController {
     /// How close to the edges of a screen the center may be.
@@ -16,8 +17,8 @@ final class RadialMenuController {
     private var session: RadialSession?
     private var choose: (Int) -> Void = { _ in }
     private var openedAt: TimeInterval = 0
-    private var tracking: Timer?
-    private var keys: [HotKey] = []
+    private var ready: (content: AnyHashable, appearance: NSAppearance.Name, panel: RadialMenuPanel)?
+    private var escape: HotKey?
     private var monitors: [Any] = []
     private var observers: [NSObjectProtocol] = []
 
@@ -28,7 +29,25 @@ final class RadialMenuController {
             y: min(max(pointer.y, area.minY + margin.bottom), area.maxY - margin.top))
     }
 
-    func open(_ entries: [RadialEntry], choose: @escaping (Int) -> Void) {
+    /// Makes the window of a menu ahead of showing it. `content` tells one
+    /// menu from another, and `entries` is only called for a new one.
+    @discardableResult
+    func prepare(_ content: AnyHashable, entries: () -> [RadialEntry]) -> RadialMenuPanel {
+        let appearance = NSApplication.shared.effectiveAppearance
+        if let ready, ready.content == content, ready.appearance == appearance.name {
+            return ready.panel
+        }
+        ready?.panel.close()
+        let view = RadialMenuView(entries: entries(), appearance: appearance)
+        view.onClick = { [weak self] in self?.clicked(at: $0) }
+        let panel = RadialMenuPanel(center: .zero, content: view)
+        ready = (content, appearance.name, panel)
+        return panel
+    }
+
+    func open(
+        _ content: AnyHashable, entries: () -> [RadialEntry], choose: @escaping (Int) -> Void
+    ) {
         close(animated: false)
         let start = ProcessInfo.processInfo.systemUptime
         let pointer = NSEvent.mouseLocation
@@ -37,14 +56,13 @@ final class RadialMenuController {
         guard let screen else { return }
         let center = Self.center(for: pointer, in: screen.visibleFrame)
 
-        let view = RadialMenuView(
-            entries: entries, appearance: NSApp.effectiveAppearance,
-            scale: screen.backingScaleFactor)
-        view.onClick = { [weak self] in self?.clicked(at: $0) }
-        let panel = RadialMenuPanel(center: center, content: view)
+        let panel = prepare(content, entries: entries)
+        guard let view = panel.contentView as? RadialMenuView else { return }
+        view.reset()
+        panel.reset(to: center)
         self.panel = panel
         self.choose = choose
-        session = RadialSession(center: center, pointer: pointer, count: entries.count)
+        session = RadialSession(center: center, pointer: pointer, count: view.count)
         openedAt = start
         panel.orderFrontRegardless()
         view.animateIn()
@@ -60,6 +78,9 @@ final class RadialMenuController {
         guard isOpen else { return }
         close(animated: true)
     }
+
+    /// The pointer moved while the mouse button that opened the menu is held.
+    func pointerDragged() { track() }
 
     /// The mouse button that opened the menu was released.
     func buttonReleased() {
@@ -97,43 +118,10 @@ final class RadialMenuController {
         }
     }
 
-    /// Arrows move the highlight and Return chooses it.
-    private func move(_ offset: Int) {
-        guard let view = panel?.contentView as? RadialMenuView, let count = session?.count else {
-            return
-        }
-        let next = view.highlighted.map { ($0 + offset + count) % count }
-        view.highlight(next ?? (offset > 0 ? 0 : count - 1))
-    }
-
     private func listen() {
-        // The pointer is read only while the menu is open.
-        let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.track() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        tracking = timer
-
-        func key(_ code: Int, _ action: @escaping @MainActor (RadialMenuController) -> Void) {
-            let hotKey = HotKey(keyCode: UInt16(code), modifiers: []) { [weak self] in
-                if let self { action(self) }
-            }
-            if let hotKey { keys.append(hotKey) }
-        }
-        key(kVK_Escape) { $0.cancel() }
-        key(kVK_LeftArrow) { $0.move(-1) }
-        key(kVK_RightArrow) { $0.move(1) }
-        key(kVK_Return) { menu in
-            if let index = (menu.panel?.contentView as? RadialMenuView)?.highlighted {
-                menu.apply(.choose(index))
-            }
-        }
-        let digits = [
-            kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4,
-            kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8,
-        ]
-        for (index, code) in digits.prefix(session?.count ?? 0).enumerated() {
-            key(code) { $0.apply(.choose(index)) }
+        // Taken from the application in front only while the menu is open.
+        escape = HotKey(keyCode: UInt16(kVK_Escape), modifiers: []) { [weak self] in
+            self?.cancel()
         }
 
         // A click elsewhere cancels. Mouse events need no permission to be seen.
@@ -149,7 +137,19 @@ final class RadialMenuController {
             }
             return event
         }
-        monitors = [elsewhere, own].compactMap { $0 }
+        // The pointer is followed only while the menu is open, and nothing
+        // runs while it stays still.
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .otherMouseDragged]
+        let pointerElsewhere = NSEvent.addGlobalMonitorForEvents(matching: moves) {
+            [weak self] _ in
+            MainActor.assumeIsolated { self?.track() }
+        }
+        let pointerHere = NSEvent.addLocalMonitorForEvents(matching: moves) {
+            [weak self] event in
+            MainActor.assumeIsolated { self?.track() }
+            return event
+        }
+        monitors = [elsewhere, own, pointerElsewhere, pointerHere].compactMap { $0 }
 
         let workspace = NSWorkspace.shared.notificationCenter
         for name in [
@@ -169,10 +169,8 @@ final class RadialMenuController {
         self.panel = nil
         session = nil
         choose = { _ in }
-        tracking?.invalidate()
-        tracking = nil
-        keys.forEach { $0.invalidate() }
-        keys = []
+        escape?.invalidate()
+        escape = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
@@ -182,8 +180,9 @@ final class RadialMenuController {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.1
                 panel.animator().alphaValue = 0
-            } completionHandler: {
-                MainActor.assumeIsolated { panel.orderOut(nil) }
+            } completionHandler: { [weak self] in
+                // Unless the same window is being shown again by now.
+                MainActor.assumeIsolated { if self?.panel !== panel { panel.orderOut(nil) } }
             }
         } else {
             panel.orderOut(nil)

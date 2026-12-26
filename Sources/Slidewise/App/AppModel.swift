@@ -151,6 +151,11 @@ final class AppModel {
         applyConfiguration()
         updateRadialTriggers()
         if isFirstLaunch { save() }
+        // Once the app has settled, so that the first opening is quick too.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            self?.prepareRadialMenu()
+        }
     }
 
     func stop() {
@@ -314,22 +319,53 @@ final class AppModel {
         guard chosen != nil || !isPaused else { return }
         guard !radialMenu.isOpen else { return radialMenu.cancel() }
         let items = chosen ?? configuration.radialMenu(for: Self.frontmostApplication)
-        let entries = items.map { item in
-            RadialEntry(
-                title: item.title,
-                problem: hasAccessibility || !item.action.needsAccessibility
-                    ? nil : String(localized: "Needs the Accessibility permission"),
-                symbol: item.symbolName, applicationIcon: item.applicationIcon,
-                tint: NSColor(item.action.kind.color))
-        }
-        radialMenu.open(entries) { [weak self] index in
-            guard let self, items.indices.contains(index), entries[index].problem == nil else {
-                return
-            }
+        radialMenu.open(radialContent(items), entries: { radialEntries(items) }) {
+            [weak self] index in
+            guard let self, items.indices.contains(index), canRun(items[index]) else { return }
             performer?.perform(items[index].action)
         }
         // Closing it resumes the gestures.
         pipeline?.setSuspended(radialMenu.isOpen)
+    }
+
+    private struct RadialContent: Hashable {
+        var items: [RadialItem]
+        var hasAccessibility: Bool
+    }
+
+    private func radialContent(_ items: [RadialItem]) -> AnyHashable {
+        RadialContent(items: items, hasAccessibility: hasAccessibility)
+    }
+
+    private func canRun(_ item: RadialItem) -> Bool {
+        hasAccessibility || !item.action.needsAccessibility
+    }
+
+    private func radialEntries(_ items: [RadialItem]) -> [RadialEntry] {
+        items.map { item in
+            RadialEntry(
+                title: item.title,
+                problem: canRun(item)
+                    ? nil : String(localized: "Needs the Accessibility permission"),
+                symbol: item.symbolName, applicationIcon: item.applicationIcon,
+                tint: NSColor(item.action.kind.color))
+        }
+    }
+
+    /// Makes the window of the menu before it is first asked for, if anything
+    /// can open it. Otherwise the first time takes noticeably longer.
+    private func prepareRadialMenu() {
+        let isReachable =
+            preferences.radialShortcut != nil || preferences.radialMouseButton != nil
+            || configuration.profiles.contains { profile in
+                profile.zones.contains { zone in
+                    zone.isEnabled
+                        && zone.gestures.contains { $0.mainAction.kind == .radialMenu }
+                }
+            }
+        guard isReachable, !radialMenu.isOpen else { return }
+        let items = configuration.radialMenu(for: Self.frontmostApplication)
+        radialMenu.prepare(radialContent(items)) { radialEntries(items) }
     }
 
     private func updateRadialTriggers() {
@@ -353,9 +389,13 @@ final class AppModel {
         if mouseTrigger?.button != button {
             mouseTrigger?.value.invalidate()
             mouseTrigger = button.flatMap { button in
-                MouseButtonTrigger(button: button) { [weak self] isDown in
+                MouseButtonTrigger(button: button) { [weak self] change in
                     guard let self else { return }
-                    if isDown { showRadialMenu() } else { radialMenu.buttonReleased() }
+                    switch change {
+                    case .pressed: showRadialMenu()
+                    case .moved: radialMenu.pointerDragged()
+                    case .released: radialMenu.buttonReleased()
+                    }
                 }.map { ($0, button) }
             }
         }
