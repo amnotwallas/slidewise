@@ -25,13 +25,15 @@ final class AppModel {
     var alert: AlertMessage?
 
     var selectedProfileID: Profile.ID {
-        didSet { if selectedProfileID != oldValue { selectedZoneID = nil } }
+        didSet { if selectedProfileID != oldValue { (selectedZoneID, pickingZoneID) = (nil, nil) } }
     }
     var selectedZoneID: Zone.ID?
+    /// The zone whose action is being asked for, beside it.
+    var pickingZoneID: Zone.ID?
     /// The gesture the inspector edits, when the selected zone has several.
     var editedGestureID: GestureBinding.ID?
     var editorSection = EditorSection.trackpad {
-        didSet { if editorSection != .trackpad { isTesting = false } }
+        didSet { if editorSection != .trackpad { (isTesting, pickingZoneID) = (false, nil) } }
     }
     var selectedItemID: RadialItem.ID?
 
@@ -533,6 +535,22 @@ final class AppModel {
             let item = RadialItem(action: action)
             editRadialMenu { $0.insert(item, at: min(max(index, 0), $0.count)) }
             if radialItems.contains(item) { selectedItemID = item.id }
+        }
+    }
+
+    /// Adds a zone of a given shape and asks what it does.
+    func addAndAsk(_ zone: Zone) {
+        addZone(zone)
+        if selectedProfile?.zones.contains(where: { $0.id == zone.id }) == true {
+            (pickingZoneID, editedGestureID) = (zone.id, zone.gestures[0].id)
+        }
+    }
+
+    /// What was chosen beside the zone, for the gesture being edited.
+    func choose(_ action: Action, for zone: Zone.ID) {
+        updateZone(zone) { zone in
+            let index = zone.gestures.firstIndex { $0.id == editedGestureID } ?? 0
+            zone.gestures[index].action = action
         }
     }
 

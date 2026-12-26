@@ -6,6 +6,7 @@ import SwiftUI
 struct RadialEditorView: View {
     let model: AppModel
     var palette = PaletteDrag()
+    var choose: (PaletteItem) -> Void = { _ in }
 
     var body: some View {
         ScrollView {
@@ -20,9 +21,12 @@ struct RadialEditorView: View {
                     .toggleStyle(.switch)
                 }
                 RingCard(model: model, palette: palette)
+                RingTray(drag: palette, choose: choose)
+                    .disabled(model.usesGlobalRadialMenu)
+                    .opacity(model.usesGlobalRadialMenu ? 0.55 : 1)
                 TriggerCard(model: model)
             }
-            .frame(maxWidth: 560)
+            .frame(maxWidth: 620)
             .padding(20)
             .frame(maxWidth: .infinity)
         }

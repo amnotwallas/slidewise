@@ -81,6 +81,16 @@
         }
       }
     },
+    "Actions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acciones"
+          }
+        }
+      }
+    },
     "Active profile: %@" : {
       "localizations" : {
         "es" : {
@@ -121,32 +131,12 @@
         }
       }
     },
-    "Add Zone" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar zona"
-          }
-        }
-      }
-    },
     "Add a profile for an application" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agregar un perfil para una aplicación"
-          }
-        }
-      }
-    },
-    "Add a virtual button or a slider. You can also draw it on the trackpad." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agregar un botón virtual o un control deslizante. También puedes dibujarlo sobre el trackpad."
           }
         }
       }
@@ -391,6 +381,16 @@
         }
       }
     },
+    "Change Action…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar acción…"
+          }
+        }
+      }
+    },
     "Choose Application…" : {
       "localizations" : {
         "es" : {
@@ -441,6 +441,16 @@
         }
       }
     },
+    "Components" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Componentes"
+          }
+        }
+      }
+    },
     "Control" : {
       "localizations" : {
         "es" : {
@@ -467,16 +477,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar"
-          }
-        }
-      }
-    },
-    "Customize" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personalizar"
           }
         }
       }
@@ -561,12 +561,22 @@
         }
       }
     },
-    "Drag an action onto the trackpad. Drop it on a zone to add a gesture." : {
+    "Drag an action onto the trackpad or a zone." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrastra una acción al trackpad. Suéltala sobre una zona para añadirle un gesto."
+            "value" : "Arrastra una acción al trackpad o a una zona."
+          }
+        }
+      }
+    },
+    "Drag one onto the trackpad, or draw it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra uno al trackpad o dibújalo."
           }
         }
       }
@@ -1181,6 +1191,16 @@
         }
       }
     },
+    "No matching actions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguna acción coincide"
+          }
+        }
+      }
+    },
     "Not Now" : {
       "localizations" : {
         "es" : {
@@ -1517,6 +1537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clic derecho"
+          }
+        }
+      }
+    },
+    "Search Actions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar acciones"
           }
         }
       }
@@ -2097,6 +2127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Advertencias"
+          }
+        }
+      }
+    },
+    "What does it do?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué hace?"
           }
         }
       }

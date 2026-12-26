@@ -20,11 +20,8 @@ struct EditorView: View {
                         TrackpadCanvas(model: model, palette: palette)
                             .frame(maxWidth: 1100, maxHeight: .infinity)
                         if !model.isTesting {
-                            ActionPalette(
-                                items: PaletteItem.trackpad,
-                                hint:
-                                    "Drag an action onto the trackpad. Drop it on a zone to add a gesture.",
-                                drag: palette, choose: add, ring: model.radialItems,
+                            TrackpadTray(
+                                ring: model.radialItems, drag: palette, choose: add,
                                 editRing: { model.editorSection = .radialMenu })
                         }
                         CanvasBar(model: model)
@@ -32,15 +29,7 @@ struct EditorView: View {
                     .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 24))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .radialMenu:
-                    RadialEditorView(model: model, palette: palette)
-                    ActionPalette(
-                        items: PaletteItem.radialMenu,
-                        hint: "Drag an action onto the ring. Drop it on an item to replace it.",
-                        drag: palette, choose: addToRing
-                    )
-                    .disabled(model.usesGlobalRadialMenu)
-                    .opacity(model.usesGlobalRadialMenu ? 0.55 : 1)
-                    .padding([.horizontal, .bottom], 16)
+                    RadialEditorView(model: model, palette: palette, choose: addToRing)
                 }
             }
             .overlay { PaletteDragIcon(drag: palette) }
@@ -69,23 +58,22 @@ struct EditorView: View {
         }
     }
 
-    /// Starts with whole millimeters.
-    private func add(_ zone: Zone) {
-        var zone = zone
-        zone.frame = zone.frame.roundedToMillimeters(on: model.trackpadSize)
-        model.addZone(zone)
-    }
-
-    /// A click on the palette adds the zone in its usual place.
+    /// A click on the tray adds the zone in its usual place, in whole
+    /// millimeters.
     private func add(_ item: PaletteItem) {
         guard item != .mediaControls else { return model.addMediaControls() }
+        if var shape = item.shape {
+            shape.frame = shape.frame.roundedToMillimeters(on: model.trackpadSize)
+            return model.addAndAsk(shape)
+        }
         guard let action = item.completedAction() else { return }
         var zone: Zone =
             action.isContinuous
             ? .newVerticalSlider : action.isBidirectional ? .newHorizontalSlider : .newButton
         zone.gestures[0].action = action
         if action.isClick { zone.gestures[0].gesture = .click }
-        add(zone)
+        zone.frame = zone.frame.roundedToMillimeters(on: model.trackpadSize)
+        model.addZone(zone)
     }
 
     /// A click on the palette adds the item to the ring, or replaces the
@@ -108,22 +96,6 @@ struct EditorView: View {
             .labelsHidden()
         }
         ToolbarItemGroup {
-            Menu {
-                Button("Button", systemImage: "hand.tap") { add(.newButton) }
-                Button("Vertical Slider", systemImage: "arrow.up.and.down") {
-                    add(.newVerticalSlider)
-                }
-                Button("Horizontal Slider", systemImage: "arrow.left.and.right") {
-                    add(.newHorizontalSlider)
-                }
-                Divider()
-                Button("Media Controls", systemImage: "playpause") { model.addMediaControls() }
-            } label: {
-                Label("Add Zone", systemImage: "plus")
-            }
-            .help("Add a virtual button or a slider. You can also draw it on the trackpad.")
-            .disabled(model.editorSection != .trackpad)
-
             Toggle(isOn: $model.isPaused) {
                 Label("Pause Gestures", systemImage: "pause")
             }

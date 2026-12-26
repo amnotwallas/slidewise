@@ -3,17 +3,17 @@ import SwiftUI
 
 /// Something that can be dragged onto the trackpad or the radial menu.
 enum PaletteItem: Hashable {
-    case action(Action.Kind)
+    /// A zone to add, whose action is chosen afterwards.
+    case button, verticalSlider, horizontalSlider
     /// The set of gestures for music, in one zone.
     case mediaControls
+    case action(Action.Kind)
 
-    static let trackpad: [PaletteItem] =
-        [.mediaControls]
-        + [
-            Action.Kind.volume, .brightness, .switchTab, .playPause, .previousTrack, .nextTrack,
-            .mute, .copy, .paste, .shortcut, .openApplication, .windowLeftHalf, .windowRightHalf,
-            .windowMaximize, .windowCenter, .leftClick, .rightClick,
-        ].map(PaletteItem.action)
+    static let trackpad: [PaletteItem] = [
+        Action.Kind.volume, .brightness, .switchTab, .playPause, .previousTrack, .nextTrack,
+        .mute, .copy, .paste, .shortcut, .openApplication, .windowLeftHalf, .windowRightHalf,
+        .windowMaximize, .windowCenter, .leftClick, .rightClick,
+    ].map(PaletteItem.action)
 
     static let radialMenu: [PaletteItem] = [
         Action.Kind.playPause, .previousTrack, .nextTrack, .mute, .volumeDown, .volumeUp,
@@ -23,22 +23,39 @@ enum PaletteItem: Hashable {
 
     var title: String {
         switch self {
-        case .action(let kind): kind.title
+        case .button: String(localized: "Button")
+        case .verticalSlider: String(localized: "Vertical Slider")
+        case .horizontalSlider: String(localized: "Horizontal Slider")
         case .mediaControls: String(localized: "Media Controls")
+        case .action(let kind): kind.title
         }
     }
 
     var symbol: String {
         switch self {
+        case .button: "hand.tap"
+        case .verticalSlider: "arrow.up.and.down"
+        case .horizontalSlider: "arrow.left.and.right"
+        case .mediaControls: "playpause"
         case .action(let kind): kind.symbol
-        case .mediaControls: "music.note.list"
         }
     }
 
     var color: Color {
         switch self {
-        case .action(let kind): kind.color
+        case .button, .verticalSlider, .horizontalSlider: .accentColor
         case .mediaControls: .pink
+        case .action(let kind): kind.color
+        }
+    }
+
+    /// A new zone of this shape.
+    var shape: Zone? {
+        switch self {
+        case .button: .newButton
+        case .verticalSlider: .newVerticalSlider
+        case .horizontalSlider: .newHorizontalSlider
+        case .mediaControls, .action: nil
         }
     }
 
@@ -90,78 +107,215 @@ final class PaletteDrag {
     func cancel() { item = nil }
 }
 
-/// Actions to drag, or to click to add them without dragging.
-struct ActionPalette: View {
-    let items: [PaletteItem]
-    let hint: LocalizedStringKey
+/// What can be dragged onto the trackpad: the shapes of a zone, or actions.
+/// A click adds them without dragging.
+struct TrackpadTray: View {
+    let ring: [RadialItem]
     let drag: PaletteDrag
     let choose: (PaletteItem) -> Void
-    /// The ring of the radial menu, offered apart from the single actions.
-    var ring: [RadialItem]? = nil
-    var editRing: () -> Void = {}
-    @State private var hovered: PaletteItem?
+    let editRing: () -> Void
+    @State private var section = Section.components
+
+    private enum Section { case components, actions }
 
     var body: some View {
-        HStack(spacing: 14) {
-            actions
-            if let ring {
-                Divider()
-                ringComponent(ring)
+        TrayCard {
+            HStack(spacing: 12) {
+                Picker("Section", selection: $section) {
+                    Text("Components").tag(Section.components)
+                    Text("Actions").tag(Section.actions)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Spacer(minLength: 0)
+                Text(
+                    section == .components
+                        ? "Drag one onto the trackpad, or draw it."
+                        : "Drag an action onto the trackpad or a zone."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .multilineTextAlignment(.trailing)
             }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(12)
-        .frame(maxWidth: 760)
-        .background(
-            Color(nsColor: .controlBackgroundColor),
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(.primary.opacity(0.1))
+            switch section {
+            case .components: components.fixedSize(horizontal: false, vertical: true)
+            case .actions: ActionChips(items: PaletteItem.trackpad, drag: drag, choose: choose)
+            }
         }
     }
 
-    private func ringComponent(_ ring: [RadialItem]) -> some View {
-        let item = PaletteItem.action(.radialMenu)
-        return VStack(spacing: 5) {
-            PaletteHandle(item: item, drag: drag, choose: choose) {
-                VStack(spacing: 4) {
-                    MiniRing(items: ring, size: 56)
-                    Text(verbatim: item.title).font(.callout.weight(.semibold))
+    private var components: some View {
+        HStack(spacing: 8) {
+            card(.button) { glyph(width: 34, height: 24, symbol: "hand.tap") }
+            card(.verticalSlider) { glyph(width: 14, height: 34, symbol: nil) }
+            card(.horizontalSlider) { glyph(width: 52, height: 14, symbol: nil) }
+            card(.mediaControls) { glyph(width: 26, height: 34, symbol: "playpause") }
+            card(.action(.radialMenu)) { MiniRing(items: ring, size: 36) }
+                .overlay(alignment: .topTrailing) {
+                    Button("Edit Radial Menu", systemImage: "pencil", action: editRing)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .padding(5)
+                        .help("Edit Radial Menu")
+                }
+        }
+    }
+
+    private func glyph(width: CGFloat, height: CGFloat, symbol: String?) -> some View {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(Color.accentColor.opacity(0.18))
+            .strokeBorder(Color.accentColor, lineWidth: 1.5)
+            .frame(width: width, height: height)
+            .overlay {
+                if let symbol {
+                    Image(systemName: symbol).font(.caption).foregroundStyle(Color.accentColor)
                 }
             }
-            Button("Customize", systemImage: "pencil", action: editRing)
-                .controlSize(.small)
-                .help("Edit Radial Menu")
-        }
-        .frame(minWidth: 92)
     }
 
-    private var actions: some View {
-        VStack(spacing: 8) {
-            // The name of the icon under the pointer, or else how to use them.
-            Group {
-                if let hovered { Text(verbatim: hovered.title) } else { Text(hint) }
+    private func card(_ item: PaletteItem, @ViewBuilder glyph: () -> some View) -> some View {
+        let glyph = glyph()
+        return PaletteHandle(item: item, drag: drag, choose: choose) {
+            VStack(spacing: 5) {
+                glyph.frame(height: 36)
+                Text(verbatim: item.title)
+                    .font(.callout)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.8)
             }
-            .font(.callout)
-            .foregroundStyle(hovered == nil ? .secondary : .primary)
-            .lineLimit(1)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 30, maximum: 34), spacing: 6)]) {
-                ForEach(items, id: \.self) { item in
-                    PaletteHandle(item: item, drag: drag, choose: choose) {
-                        PaletteTile(item: item, size: 30)
-                    }
-                        .onHover { isHovered in
-                            if isHovered {
-                                hovered = item
-                            } else if hovered == item {
-                                hovered = nil
-                            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+            .background(Hoverable(cornerRadius: 10))
+        }
+    }
+}
+
+/// Actions to drag onto the ring of the radial menu.
+struct RingTray: View {
+    let drag: PaletteDrag
+    let choose: (PaletteItem) -> Void
+
+    var body: some View {
+        TrayCard {
+            Text("Drag an action onto the ring. Drop it on an item to replace it.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            ActionChips(items: PaletteItem.radialMenu, drag: drag, choose: choose)
+        }
+    }
+}
+
+private struct TrayCard<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 10) { content }
+            .padding(12)
+            .frame(maxWidth: 760)
+            .background(
+                Color(nsColor: .controlBackgroundColor),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(.primary.opacity(0.1))
+            }
+    }
+}
+
+/// A faint tile that darkens under the pointer.
+private struct Hoverable: View {
+    let cornerRadius: CGFloat
+    @State private var isHovered = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(.primary.opacity(isHovered ? 0.1 : 0.045))
+            .onHover { isHovered = $0 }
+    }
+}
+
+/// Every action, all in sight: with its name, or only its icon where names
+/// would take too many rows.
+private struct ActionChips: View {
+    let items: [PaletteItem]
+    let drag: PaletteDrag
+    let choose: (PaletteItem) -> Void
+    @State private var width = 0.0
+
+    /// Also before the width is known, so that the first layout is the short one.
+    private var isCompact: Bool { width < 440 }
+
+    var body: some View {
+        FlowLayout(spacing: 6) {
+            ForEach(items, id: \.self) { item in
+                PaletteHandle(item: item, drag: drag, choose: choose) {
+                    HStack(spacing: 6) {
+                        PaletteTile(item: item, size: 20)
+                        if !isCompact {
+                            Text(verbatim: item.title).font(.callout).lineLimit(1)
                         }
+                    }
+                    .padding(.leading, isCompact ? 4 : 5)
+                    .padding(.trailing, isCompact ? 4 : 9)
+                    .frame(height: 28)
+                    .background(Hoverable(cornerRadius: 8))
                 }
             }
         }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+/// Places its views in centered rows, as many as they need.
+private struct FlowLayout: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        // Asked for its smallest size with no width at all, one view per row
+        // would make the window taller than the screen.
+        let width = max(proposal.width ?? .infinity, 300)
+        let rows = rows(of: subviews, within: width)
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(
+            width: width.isFinite ? width : rows.map(\.width).max() ?? 0, height: height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        var y = bounds.minY
+        for row in rows(of: subviews, within: bounds.width) {
+            var x = bounds.minX + (bounds.width - row.width) / 2
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private func rows(
+        of subviews: Subviews, within limit: CGFloat
+    ) -> [(indices: [Int], width: CGFloat, height: CGFloat)] {
+        var rows: [(indices: [Int], width: CGFloat, height: CGFloat)] = []
+        for (index, view) in subviews.enumerated() {
+            let size = view.sizeThatFits(.unspecified)
+            if let last = rows.indices.last, rows[last].width + spacing + size.width <= limit {
+                rows[last].indices.append(index)
+                rows[last].width += spacing + size.width
+                rows[last].height = max(rows[last].height, size.height)
+            } else {
+                rows.append(([index], size.width, size.height))
+            }
+        }
+        return rows
     }
 }
 
@@ -269,6 +423,7 @@ struct CanvasDropTarget: View {
     private enum Plan {
         case placement(Placement)
         case mediaControls(ZoneFrame)
+        case shape(Zone)
     }
 
     var body: some View {
@@ -294,16 +449,22 @@ struct CanvasDropTarget: View {
 
     private func plan(_ item: PaletteItem, at location: CGPoint, in frame: CGRect) -> Plan? {
         guard frame.contains(location), var profile = model.selectedProfile else { return nil }
+        let x = (location.x - frame.minX) / frame.width
+        let y = (location.y - frame.minY) / frame.height
         switch item {
+        case .button, .verticalSlider, .horizontalSlider:
+            guard var zone = item.shape else { return nil }
+            var shape = zone.frame
+            (shape.x, shape.y) = (x - shape.width / 2, y - shape.height / 2)
+            zone.frame = align(shape.clamped, frame.size)
+            return .shape(zone)
         case .mediaControls:
             let id = profile.addMediaControls(named: item.title)
             guard let zone = profile.zones.first(where: { $0.id == id }) else { return nil }
             return .mediaControls(zone.frame)
         case .action(let kind):
             var placement = Placement.drop(
-                Action(kind), x: (location.x - frame.minX) / frame.width,
-                y: (location.y - frame.minY) / frame.height, zones: profile.zones,
-                trackpad: model.trackpadSize)
+                Action(kind), x: x, y: y, zones: profile.zones, trackpad: model.trackpadSize)
             if case .newZone(var zone) = placement {
                 zone.frame = align(zone.frame, frame.size)
                 placement = .newZone(zone)
@@ -315,6 +476,7 @@ struct CanvasDropTarget: View {
     private func perform(_ plan: Plan, item: PaletteItem) {
         switch plan {
         case .mediaControls: model.addMediaControls()
+        case .shape(let zone): model.addAndAsk(zone)
         case .placement(let placement):
             item.whenDropped { model.place(placement.with($0)) }
         }
@@ -323,6 +485,9 @@ struct CanvasDropTarget: View {
     @ViewBuilder
     private func preview(_ plan: Plan, item: PaletteItem, in size: CGSize) -> some View {
         switch plan {
+        case .shape(let zone):
+            ghost(zone.frame, color: item.color, in: size)
+            label(item.title, symbol: item.symbol, color: item.color, over: zone.frame, in: size)
         case .mediaControls(let frame):
             ghost(frame, color: item.color, in: size)
             label(item.title, symbol: item.symbol, color: item.color, over: frame, in: size)

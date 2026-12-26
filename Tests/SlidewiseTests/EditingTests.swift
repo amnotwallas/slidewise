@@ -79,6 +79,17 @@ import Testing
         #expect(model.radialItems == original)
     }
 
+    @Test func aDroppedShapeAsksForItsActionAndTakesTheChoice() {
+        var zone = Zone.newButton
+        zone.frame = ZoneFrame(x: 0.3, y: 0.3, width: 0.2, height: 0.2)
+        step { model.addAndAsk(zone) }
+        #expect(model.pickingZoneID == zone.id)
+        step { model.choose(Action(.copy), for: zone.id) }
+        #expect(model.selectedZone?.gestures[0].action.kind == .copy)
+        model.editorSection = .radialMenu
+        #expect(model.pickingZoneID == nil)
+    }
+
     @Test func anApplicationUsesTheGlobalRingUntilItHasItsOwn() {
         step { model.addProfile(bundleIdentifier: "com.example.a", name: "A") }
         #expect(model.usesGlobalRadialMenu)

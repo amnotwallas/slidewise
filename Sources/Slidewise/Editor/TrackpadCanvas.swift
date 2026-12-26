@@ -56,6 +56,10 @@ struct TrackpadCanvas: View {
                 }
             }
             .coordinateSpace(name: Self.coordinates)
+            .popover(
+                isPresented: isPicking,
+                attachmentAnchor: .rect(.rect(pickingRect(in: size))), arrowEdge: .trailing
+            ) { picker }
             .onContinuousHover(coordinateSpace: .named(Self.coordinates)) { phase in
                 if case .active(let location) = phase {
                     pointer.location = location
@@ -80,6 +84,36 @@ struct TrackpadCanvas: View {
         ) { press in nudge(press) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Trackpad")
+    }
+
+    // MARK: Choosing what a zone does
+
+    private var pickingZone: Zone? {
+        model.selectedProfile?.zones.first { $0.id == model.pickingZoneID }
+    }
+
+    private var isPicking: Binding<Bool> {
+        Binding(get: { pickingZone != nil }, set: { if !$0 { model.pickingZoneID = nil } })
+    }
+
+    private func pickingRect(in size: CGSize) -> CGRect {
+        guard let frame = pickingZone?.frame else { return .zero }
+        return CGRect(
+            x: frame.x * size.width, y: frame.y * size.height, width: frame.width * size.width,
+            height: frame.height * size.height)
+    }
+
+    @ViewBuilder private var picker: some View {
+        if let zone = pickingZone {
+            let binding =
+                zone.gestures.first { $0.id == model.editedGestureID } ?? zone.gestures[0]
+            ActionPicker(
+                kinds: Action.kinds(for: binding.gesture), current: binding.action.kind
+            ) { kind in
+                model.pickingZoneID = nil
+                PaletteItem.action(kind).whenDropped { model.choose($0, for: zone.id) }
+            }
+        }
     }
 
     private var motion: Animation? { reducesMotion ? nil : .snappy(duration: 0.25) }
@@ -118,7 +152,7 @@ struct TrackpadCanvas: View {
             }
             .onEnded { _ in
                 if let draft = feedback.draft, draft.isLargeEnough {
-                    model.addZone(.drawn(draft, on: model.trackpadSize))
+                    model.addAndAsk(.drawn(draft, on: model.trackpadSize))
                 }
                 feedback.show()
                 isFocused = true
@@ -146,6 +180,10 @@ struct TrackpadCanvas: View {
         .onTapGesture { select(zone) }
         .gesture(moveGesture(zone, in: size), including: model.isTesting ? .none : .all)
         .contextMenu {
+            Button("Change Action…") {
+                select(zone)
+                model.pickingZoneID = zone.id
+            }
             Button(zone.isEnabled ? "Disable" : "Enable") {
                 model.updateZone(zone.id) { $0.isEnabled.toggle() }
             }
