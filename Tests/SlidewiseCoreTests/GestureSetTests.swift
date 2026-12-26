@@ -37,6 +37,33 @@ private func actions(_ events: [GestureEvent]) -> [Action.Kind] {
 }
 
 @Suite struct MediaControlsTests {
+    @Test func removingTheSetBringsBackTheVolumeSliderItTurnedOff() {
+        var profile = Profile(
+            name: "Global", bundleIdentifier: nil,
+            zones: [
+                Zone(
+                    frame: ZoneFrame(x: 0.94, y: 0.15, width: 0.06, height: 0.7),
+                    gesture: .slideVertical, action: Action(.volume))
+            ])
+        let id = profile.addMediaControls(named: "Media")
+        #expect(!profile.zones[0].isEnabled)
+        profile.removeZone(id)
+        #expect(profile.zones.count == 1 && profile.zones[0].isEnabled)
+    }
+
+    @Test func removingAnotherZoneLeavesASliderThatIsOff() {
+        var slider = Zone(
+            frame: ZoneFrame(x: 0.94, y: 0.15, width: 0.06, height: 0.7),
+            gesture: .slideVertical, action: Action(.volume))
+        slider.isEnabled = false
+        let button = Zone(
+            frame: ZoneFrame(x: 0.4, y: 0.4, width: 0.2, height: 0.2), gesture: .doubleTap,
+            action: Action(.copy))
+        var profile = Profile(name: "Global", bundleIdentifier: nil, zones: [slider, button])
+        profile.removeZone(button.id)
+        #expect(profile.zones.count == 1 && !profile.zones[0].isEnabled)
+    }
+
     private func mediaZone() -> Zone {
         var profile = Profile(name: "Global", bundleIdentifier: nil, zones: [])
         _ = profile.addMediaControls(named: "Media")

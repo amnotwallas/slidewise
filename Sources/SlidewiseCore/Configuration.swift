@@ -61,6 +61,20 @@ public struct Profile: Codable, Hashable, Identifiable, Sendable {
         return zone.id
     }
 
+    /// Removes a zone. A plain volume slider that had been turned off for a set
+    /// of gestures comes back if nothing else changes the volume.
+    public mutating func removeZone(_ id: Zone.ID) {
+        guard let index = zones.firstIndex(where: { $0.id == id }) else { return }
+        let removed = zones.remove(at: index)
+        guard removed.gestures.count > 1, removed.gestures.contains(where: \.slidesVolume),
+            !zones.contains(where: { $0.isEnabled && $0.gestures.contains(where: \.slidesVolume) }),
+            let slider = zones.firstIndex(where: {
+                !$0.isEnabled && $0.gestures.count == 1 && $0.gestures[0].slidesVolume
+            })
+        else { return }
+        zones[slider].isEnabled = true
+    }
+
     /// A copy whose identifiers cannot collide with existing ones.
     public var withNewIdentifiers: Profile {
         var copy = self
@@ -195,5 +209,11 @@ public struct Configuration: Codable, Hashable, Sendable {
                         gesture: .click, action: Action(.rightClick), hapticFeedback: false),
                 ])
         ])
+    }
+}
+
+extension GestureBinding {
+    fileprivate var slidesVolume: Bool {
+        gesture == .slideVertical && action.kind == .volume
     }
 }

@@ -656,7 +656,7 @@ final class AppModel {
     }
 
     func deleteZone(_ id: Zone.ID) {
-        editProfile { $0.zones.removeAll { $0.id == id } }
+        editProfile { $0.removeZone(id) }
         if selectedZoneID == id { selectedZoneID = nil }
     }
 

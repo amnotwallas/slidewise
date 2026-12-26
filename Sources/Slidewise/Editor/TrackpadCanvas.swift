@@ -515,6 +515,22 @@ private struct ZoneShape: View {
                     lineWidth: isSelected || isActive ? 2 : 1, dash: zone.isEnabled ? [] : [4, 3])
             )
             .overlay { content }
+            .overlay(alignment: .bottom) {
+                // A faded zone alone is easy to take for one that is on.
+                if !zone.isEnabled {
+                    ViewThatFits(in: .horizontal) {
+                        Label("Off", systemImage: "nosign")
+                        Image(systemName: "nosign")
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(4)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if hasIssue {
                     Image(systemName: "exclamationmark.triangle.fill")
