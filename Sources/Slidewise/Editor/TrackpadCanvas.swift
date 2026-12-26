@@ -39,6 +39,13 @@ struct TrackpadCanvas: View {
                     )
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
                 }
+                if let zone = model.selectedZone, !model.isTesting {
+                    GesturePath(
+                        zone: zone,
+                        binding: zone.gestures.first { $0.id == model.editedGestureID }
+                            ?? zone.gestures[0],
+                        trackpad: model.trackpadSize, size: size)
+                }
                 DraftZone(feedback: feedback, trackpad: model.trackpadSize, size: size)
                 GuideLines(feedback: feedback)
                 if let zone = model.selectedZone, !model.isTesting {

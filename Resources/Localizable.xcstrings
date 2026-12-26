@@ -1,6 +1,56 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ (only down)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (solo hacia abajo)"
+          }
+        }
+      }
+    },
+    "%@ (only left)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (solo a la izquierda)"
+          }
+        }
+      }
+    },
+    "%@ (only right)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (solo a la derecha)"
+          }
+        }
+      }
+    },
+    "%@ (only up)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (solo hacia arriba)"
+          }
+        }
+      }
+    },
+    "%@ (short of room)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ (va justo)"
+          }
+        }
+      }
+    },
     "%lld fingers" : {
       "localizations" : {
         "es" : {
@@ -1171,6 +1221,26 @@
         }
       }
     },
+    "No Room" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cabe"
+          }
+        }
+      }
+    },
+    "No Room Here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin espacio aquí"
+          }
+        }
+      }
+    },
     "No active profile" : {
       "localizations" : {
         "es" : {
@@ -1951,6 +2021,16 @@
         }
       }
     },
+    "Tight Here" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Van justos aquí"
+          }
+        }
+      }
+    },
     "Top" : {
       "localizations" : {
         "es" : {
@@ -2307,6 +2387,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS usa deslizamientos con dos dedos para desplazarse."
+          }
+        }
+      }
+    },
+    "“%@” can only go down here: there is no room to slide up." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí «%@» solo puede ir hacia abajo: no hay espacio para subir."
+          }
+        }
+      }
+    },
+    "“%@” can only go left here: there is no room to slide right." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí «%@» solo puede ir a la izquierda: no hay espacio hacia la derecha."
+          }
+        }
+      }
+    },
+    "“%@” can only go right here: there is no room to slide left." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí «%@» solo puede ir a la derecha: no hay espacio hacia la izquierda."
+          }
+        }
+      }
+    },
+    "“%@” can only go up here: there is no room to slide down." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí «%@» solo puede ir hacia arriba: no hay espacio para bajar."
+          }
+        }
+      }
+    },
+    "“%@” has no room here: the finger would reach the edge of the trackpad first. Move the zone away from it or make it larger." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» no cabe aquí: el dedo llegaría antes al borde del trackpad. Aleja la zona del borde o agrándala."
           }
         }
       }

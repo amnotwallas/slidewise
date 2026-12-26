@@ -67,5 +67,8 @@ SWOutput sw_engine_reset(SWEngine *engine);
 SWButtonResult sw_engine_button_down(SWEngine *engine, double time, uint32_t modifiers);
 size_t sw_validate(const SWZone *zones, size_t count, uint32_t native_gestures, float width_mm,
                    float height_mm, SWIssue *issues, size_t capacity);
+/// The room a gesture has where its zone is: 0 fits, 1 narrow, 2 only down or
+/// right, 3 only up or left, 4 none. `travel_mm` receives what it needs.
+uint8_t sw_room(const SWZone *zone, float width_mm, float height_mm, float *travel_mm);
 
 #endif

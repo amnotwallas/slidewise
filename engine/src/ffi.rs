@@ -8,6 +8,7 @@ use std::slice;
 
 use crate::geometry::{Point, Rect, Surface};
 use crate::recognizer::{ButtonDecision, Contact, Event, Output, Recognizer};
+use crate::room::{room, travel_mm};
 use crate::validation::validate;
 use crate::zone::{Gesture, Zone};
 
@@ -280,6 +281,33 @@ pub unsafe extern "C" fn sw_validate(
         unsafe { issues.add(index).write(raw) };
     }
     written
+}
+
+/// The room a gesture has, and the travel it needs.
+///
+/// # Safety
+/// `zone` must point to a value and `travel` to a slot, or either be null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sw_room(
+    zone: *const SWZone,
+    width_mm: f32,
+    height_mm: f32,
+    travel: *mut f32,
+) -> u8 {
+    let raw = unsafe { view(zone, 1) };
+    let surface = Surface { width_mm, height_mm };
+    let (found, needed) = catch_unwind(|| {
+        convert_zones(raw)
+            .first()
+            .map(|zone| (room(zone, surface) as u8, travel_mm(zone, surface)))
+    })
+    .ok()
+    .flatten()
+    .unwrap_or_default();
+    if !travel.is_null() {
+        unsafe { travel.write(needed) };
+    }
+    found
 }
 
 #[cfg(test)]

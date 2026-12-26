@@ -197,12 +197,8 @@ private struct ZoneInspector: View {
                 }
             }
             HStack {
-                Menu("Add Gesture") {
-                    ForEach(SlidewiseCore.Gesture.allCases, id: \.self) { gesture in
-                        Button(gesture.title, systemImage: gesture.symbol) { add(gesture) }
-                    }
-                }
-                .fixedSize()
+                GestureMenu(model: model, pick: add) { Text("Add Gesture") }
+                    .fixedSize()
                 .disabled(zone.gestures.count >= Zone.maximumGestures)
                 Spacer()
                 if zone.gestures.count > 1 {
@@ -235,10 +231,15 @@ private struct ZoneInspector: View {
 
     private var gestureSection: some View {
         Section("Gesture") {
-            Picker("Gesture", selection: gesture) {
-                ForEach(SlidewiseCore.Gesture.allCases, id: \.self) {
-                    Label($0.title, systemImage: $0.symbol).tag($0)
+            LabeledContent("Gesture") {
+                GestureMenu(
+                    model: model, selected: binding.gesture, sensitivity: binding.sensitivity,
+                    pick: { gesture.wrappedValue = $0 }
+                ) {
+                    Label(binding.gesture.title, systemImage: binding.gesture.symbol)
+                        .labelStyle(.titleAndIcon)
                 }
+                .fixedSize()
             }
             Picker("Fingers", selection: gestureValue(\.fingers)) {
                 ForEach(GestureBinding.fingerRange, id: \.self) { Text($0.formatted()).tag($0) }

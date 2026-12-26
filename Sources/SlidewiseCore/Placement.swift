@@ -25,7 +25,8 @@ public enum Placement: Equatable, Sendable {
             return .newZone(newZone(action, x: x, y: y, trackpad: trackpad))
         }
         return action.isBidirectional
-            ? addSlide(action, to: zone, trackpad: trackpad) : add(action, to: zone)
+            ? addSlide(action, to: zone, trackpad: trackpad)
+            : add(action, to: zone, trackpad: trackpad)
     }
 
     private static func newZone(
@@ -58,7 +59,9 @@ public enum Placement: Equatable, Sendable {
             return .replaceAction(idle.id, in: zone.id, with: action)
         }
         if zone.gestures.count < Zone.maximumGestures,
-            let free = order.first(where: { isFree($0, in: zone) })
+            let free = order.first(where: {
+                isFree($0, in: zone) && hasRoom($0, in: zone, trackpad)
+            })
         {
             return .addGesture(GestureBinding(gesture: free, action: action), to: zone.id)
         }
@@ -70,7 +73,9 @@ public enum Placement: Equatable, Sendable {
         return .full(zone.id)
     }
 
-    private static func add(_ action: Action, to zone: Zone) -> Placement {
+    private static func add(
+        _ action: Action, to zone: Zone, trackpad: TrackpadSize
+    ) -> Placement {
         if let idle = zone.gestures.first(where: { !$0.gesture.isSlide && !$0.isActive }) {
             return .replaceAction(idle.id, in: zone.id, with: action)
         }
@@ -87,9 +92,17 @@ public enum Placement: Equatable, Sendable {
             .doubleTap, .swipeRight, .swipeLeft, .swipeUp, .swipeDown, .longPress, .tap,
         ]
         guard zone.gestures.count < Zone.maximumGestures,
-            let free = (natural + others).first(where: { isFree($0, in: zone) })
+            let free = (natural + others).first(where: {
+                isFree($0, in: zone) && hasRoom($0, in: zone, trackpad)
+            })
         else { return .full(zone.id) }
         return .addGesture(GestureBinding(gesture: free, action: action), to: zone.id)
+    }
+
+    private static func hasRoom(
+        _ gesture: Gesture, in zone: Zone, _ trackpad: TrackpadSize
+    ) -> Bool {
+        GestureRoom(of: gesture, in: zone.frame, size: trackpad).fit != .none
     }
 
     /// Whether no gesture of the zone uses the same movement.

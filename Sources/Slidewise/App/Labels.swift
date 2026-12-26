@@ -200,7 +200,26 @@ extension ZoneIssue {
             default: break
             }
         }
+        let title = gesture?.title ?? ""
+        let isVertical = gesture == .slideVertical
         return switch kind {
+        case .noRoom:
+            String(
+                localized:
+                    "“\(title)” has no room here: the finger would reach the edge of the trackpad first. Move the zone away from it or make it larger."
+            )
+        case .onlyForward:
+            isVertical
+                ? String(
+                    localized: "“\(title)” can only go down here: there is no room to slide up.")
+                : String(
+                    localized: "“\(title)” can only go right here: there is no room to slide left.")
+        case .onlyBackward:
+            isVertical
+                ? String(
+                    localized: "“\(title)” can only go up here: there is no room to slide down.")
+                : String(
+                    localized: "“\(title)” can only go left here: there is no room to slide right.")
         case .overlap:
             String(
                 localized:

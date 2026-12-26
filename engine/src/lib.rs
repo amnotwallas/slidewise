@@ -9,10 +9,12 @@
 pub mod ffi;
 pub mod geometry;
 pub mod recognizer;
+pub mod room;
 pub mod validation;
 pub mod zone;
 
 pub use geometry::{Point, Rect, Surface};
 pub use recognizer::{ButtonDecision, Contact, Event, Output, Recognizer};
+pub use room::{Room, room, travel_mm};
 pub use validation::{Issue, IssueKind, native, validate};
 pub use zone::{Gesture, Zone};

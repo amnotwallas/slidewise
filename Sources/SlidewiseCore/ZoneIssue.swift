@@ -17,16 +17,20 @@ public struct NativeGestures: OptionSet, Sendable {
 }
 
 public struct ZoneIssue: Hashable, Sendable {
-    /// Order matches `IssueKind` in the engine.
+    /// Order matches `IssueKind` in the engine. Those about room come from
+    /// `GestureRoom` instead.
     public enum Kind: UInt8, Sendable {
         case overlap, delayedTap, tapHidesClick, tooSmall, coversPointerArea
         case nativeScroll, nativeNotificationCenter, nativeSwipe
         case nativeSecondaryClick, nativeSmartZoom, nativeLookUp
+        case noRoom, onlyForward, onlyBackward
     }
 
     public var kind: Kind
     public var zone: Zone.ID
     public var other: Zone.ID?
+    /// The gesture without room, for the kinds about it.
+    public var gesture: Gesture?
 
     public func involves(_ id: Zone.ID) -> Bool { zone == id || other == id }
 
@@ -41,12 +45,28 @@ public struct ZoneIssue: Hashable, Sendable {
             &buffer, buffer.count)
         // The engine sees every gesture apart: the same warning is shown once.
         var seen = Set<ZoneIssue>()
-        return buffer.prefix(count).compactMap { issue in
+        let issues: [ZoneIssue] = buffer.prefix(count).compactMap { issue in
             guard let kind = Kind(rawValue: issue.kind) else { return nil }
             let found = ZoneIssue(
                 kind: kind, zone: active[Int(issue.zone)].zone,
                 other: issue.has_other ? active[Int(issue.other)].zone : nil)
             return seen.insert(found).inserted ? found : nil
+        }
+        return issues + outOfRoom(zones, size: size).filter { seen.insert($0).inserted }
+    }
+
+    private static func outOfRoom(_ zones: [Zone], size: TrackpadSize) -> [ZoneIssue] {
+        zones.filter(\.isEnabled).flatMap { zone in
+            zone.gestures.filter(\.isActive).compactMap { binding in
+                let kind: Kind? =
+                    switch GestureRoom(binding, in: zone.frame, size: size).fit {
+                    case .none: .noRoom
+                    case .onlyForward: .onlyForward
+                    case .onlyBackward: .onlyBackward
+                    case .fits, .narrow: nil
+                    }
+                return kind.map { ZoneIssue(kind: $0, zone: zone.id, gesture: binding.gesture) }
+            }
         }
     }
 }
