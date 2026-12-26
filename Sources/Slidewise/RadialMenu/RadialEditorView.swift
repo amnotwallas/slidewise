@@ -246,13 +246,13 @@ private struct RadialBubble: View {
     var body: some View {
         RadialItemIcon(item: item, size: 24)
             .frame(width: 60, height: 60)
-            .background(Color(white: 0.24), in: Circle())
+            .background(GlassBackground(cornerRadius: 30))
             .overlay {
                 Circle().strokeBorder(
-                    isSelected ? item.action.kind.color : .white.opacity(0.12),
+                    isSelected ? item.action.kind.color : .primary.opacity(0.12),
                     lineWidth: isSelected ? 3 : 1)
             }
-            .shadow(color: .black.opacity(0.28), radius: 7, y: 3)
+            .shadow(color: .black.opacity(0.12), radius: 7, y: 3)
             .scaleEffect(isSelected ? 1.1 : 1)
             .contentShape(Circle())
     }
@@ -269,7 +269,7 @@ private struct RadialItemIcon: View {
         } else {
             Image(systemName: item.symbolName)
                 .font(.system(size: size, weight: .medium))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
         }
     }
 }

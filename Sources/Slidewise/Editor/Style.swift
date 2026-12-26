@@ -32,7 +32,12 @@ extension Zone {
 struct GlassBackground: NSViewRepresentable {
     var cornerRadius: CGFloat
 
-    func makeNSView(context: Context) -> NSView {
+    func makeNSView(context: Context) -> NSView { Self.view(cornerRadius: cornerRadius) }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    /// `behindWindow` blurs what is under a transparent window.
+    @MainActor static func view(cornerRadius: CGFloat, behindWindow: Bool = false) -> NSView {
         if let type = NSClassFromString("NSGlassEffectView") as? NSView.Type {
             let glass = type.init(frame: .zero)
             if glass.responds(to: Selector(("setCornerRadius:"))) {
@@ -42,16 +47,40 @@ struct GlassBackground: NSViewRepresentable {
         }
         let view = NSVisualEffectView()
         view.material = .popover
-        view.blendingMode = .withinWindow
+        view.blendingMode = behindWindow ? .behindWindow : .withinWindow
         view.state = .active
         view.wantsLayer = true
         view.layer?.cornerRadius = cornerRadius
         view.layer?.cornerCurve = .continuous
         view.layer?.masksToBounds = true
+        // The layer does not clip the blur of what is behind the window.
+        if behindWindow { view.maskImage = roundedMask(cornerRadius) }
         return view
     }
 
-    func updateNSView(_ view: NSView, context: Context) {}
+    /// Puts `content` in a view made by `view(cornerRadius:behindWindow:)`.
+    @MainActor static func embed(_ content: NSView, in glass: NSView) {
+        content.frame = glass.bounds
+        content.autoresizingMask = [.width, .height]
+        // Glass adapts what is its content view to what shows through.
+        if !(glass is NSVisualEffectView), glass.responds(to: Selector(("setContentView:"))) {
+            glass.setValue(content, forKey: "contentView")
+        } else {
+            glass.addSubview(content)
+        }
+    }
+
+    private static func roundedMask(_ radius: CGFloat) -> NSImage {
+        let side = radius * 2 + 1
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSColor.black.set()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
+    }
 }
 
 /// An icon on a colored tile, as used by System Settings.

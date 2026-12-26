@@ -39,7 +39,7 @@ final class RadialMenuPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// A ring of round buttons around an empty center.
+/// A ring of round glass buttons around an empty center.
 final class RadialMenuView: NSView {
     static let side = 340.0
     static let radius = 96.0
@@ -50,98 +50,100 @@ final class RadialMenuView: NSView {
     private(set) var highlighted: Int?
 
     private let entries: [RadialEntry]
-    private let stage = CALayer()
-    private var bubbles: [CALayer] = []
+    /// Everything that grows when the menu opens.
+    private let stage = NSView()
+    private var bubbles: [NSView] = []
+    private var captionBackground: NSView?
     private let caption = NSTextField(labelWithString: "")
-    private let captionBackground = NSView()
-    private let isDark: Bool
     private let reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
     init(entries: [RadialEntry], appearance: NSAppearance, scale: CGFloat) {
         self.entries = entries
-        isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         super.init(frame: NSRect(x: 0, y: 0, width: Self.side, height: Self.side))
+        self.appearance = appearance
         wantsLayer = true
         stage.frame = bounds
-        layer?.addSublayer(stage)
+        stage.wantsLayer = true
+        addSubview(stage)
 
         let middle = CGPoint(x: bounds.midX, y: bounds.midY)
-        let dot = circle(diameter: 11, at: middle)
-        dot.backgroundColor = NSColor(white: 0.55, alpha: 0.9).cgColor
-        dot.borderColor = NSColor.white.withAlphaComponent(0.8).cgColor
-        dot.borderWidth = 1.5
-        stage.addSublayer(dot)
+        let dot = NSView(frame: NSRect(x: middle.x - 5.5, y: middle.y - 5.5, width: 11, height: 11))
+        dot.wantsLayer = true
+        dot.layer?.cornerRadius = 5.5
+        dot.layer?.backgroundColor = NSColor(white: 0.55, alpha: 0.9).cgColor
+        dot.layer?.borderColor = NSColor.white.withAlphaComponent(0.8).cgColor
+        dot.layer?.borderWidth = 1.5
+        stage.addSubview(dot)
 
         for (index, entry) in entries.enumerated() {
             let offset = RadialLayout.position(of: index, count: entries.count, radius: Self.radius)
-            let bubble = circle(
-                diameter: Self.itemSize,
-                at: CGPoint(x: middle.x + offset.x, y: middle.y + offset.y))
-            bubble.backgroundColor =
-                NSColor(white: isDark ? 0.3 : 0.24, alpha: 0.95).cgColor
-            bubble.borderWidth = 1
-            bubble.borderColor = NSColor.white.withAlphaComponent(isDark ? 0.18 : 0.08).cgColor
-            bubble.shadowColor = NSColor.black.cgColor
-            bubble.shadowOpacity = 0.35
-            bubble.shadowRadius = 9
-            bubble.shadowOffset = CGSize(width: 0, height: -3)
-            bubble.addSublayer(icon(for: entry, scale: scale))
-            stage.addSublayer(bubble)
+            let bubble = disc(
+                NSRect(
+                    x: middle.x + offset.x - Self.itemSize / 2,
+                    y: middle.y + offset.y - Self.itemSize / 2, width: Self.itemSize,
+                    height: Self.itemSize),
+                content: icon(for: entry))
+            stage.addSubview(bubble)
             bubbles.append(bubble)
         }
-
-        captionBackground.wantsLayer = true
-        captionBackground.layer?.backgroundColor = NSColor(white: 0.18, alpha: 0.96).cgColor
-        captionBackground.layer?.cornerRadius = 7
-        captionBackground.isHidden = true
-        caption.font = .systemFont(ofSize: 12, weight: .medium)
-        caption.textColor = .white
-        captionBackground.addSubview(caption)
-        addSubview(captionBackground)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    private func circle(diameter: Double, at center: CGPoint) -> CALayer {
-        let layer = CALayer()
-        layer.bounds = CGRect(x: 0, y: 0, width: diameter, height: diameter)
-        layer.position = center
-        layer.cornerRadius = diameter / 2
-        return layer
+    /// Glass with rounded ends, with room for a ring drawn over its edge.
+    private func disc(_ frame: NSRect, content: NSView) -> NSView {
+        let disc = NSView(frame: frame)
+        disc.wantsLayer = true
+        disc.layer?.cornerRadius = frame.height / 2
+        disc.layer?.borderWidth = 1
+        disc.layer?.borderColor = rim
+        let glass = GlassBackground.view(cornerRadius: frame.height / 2, behindWindow: true)
+        glass.frame = disc.bounds
+        GlassBackground.embed(content, in: glass)
+        disc.addSubview(glass)
+        return disc
     }
 
-    private func icon(for entry: RadialEntry, scale: CGFloat) -> CALayer {
-        let side = entry.applicationIcon == nil ? 28.0 : 38.0
-        let image =
-            entry.applicationIcon
-            ?? NSImage(systemSymbolName: entry.symbol, accessibilityDescription: entry.title)?
-            .withSymbolConfiguration(
-                NSImage.SymbolConfiguration(pointSize: 21, weight: .medium)
-                    .applying(.init(paletteColors: [.white])))
-        let layer = CALayer()
-        layer.frame = CGRect(
-            x: (Self.itemSize - side) / 2, y: (Self.itemSize - side) / 2, width: side,
-            height: side)
-        layer.contentsGravity = .resizeAspect
-        if let image {
-            // Symbols keep their own size, so wide ones are not stretched.
-            if entry.applicationIcon == nil, image.size.width <= side, image.size.height <= side {
-                layer.contentsGravity = .center
-            }
-            layer.contentsScale = scale
-            layer.contents = image.layerContents(forContentsScale: scale)
+    private var rim: CGColor { NSColor.white.withAlphaComponent(0.25).cgColor }
+
+    private func icon(for entry: RadialEntry) -> NSView {
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: Self.itemSize, height: Self.itemSize))
+        let side = entry.applicationIcon == nil ? 30.0 : 38.0
+        let image = NSImageView(
+            frame: NSRect(
+                x: (Self.itemSize - side) / 2, y: (Self.itemSize - side) / 2, width: side,
+                height: side))
+        if let applicationIcon = entry.applicationIcon {
+            image.image = applicationIcon
+            image.imageScaling = .scaleProportionallyUpOrDown
+        } else {
+            image.image = NSImage(
+                systemSymbolName: entry.symbol, accessibilityDescription: entry.title)?
+                .withSymbolConfiguration(
+                    NSImage.SymbolConfiguration(pointSize: 21, weight: .medium))
+            image.contentTintColor = .labelColor
         }
-        layer.opacity = entry.problem == nil ? 1 : 0.35
-        return layer
+        image.alphaValue = entry.problem == nil ? 1 : 0.35
+        container.addSubview(image)
+        return container
+    }
+
+    /// Scales a view's layer around its center.
+    private func scaled(_ view: NSView, by factor: CGFloat) -> CATransform3D {
+        guard let layer = view.layer else { return CATransform3DIdentity }
+        let x = (0.5 - layer.anchorPoint.x) * view.bounds.width * (1 - factor)
+        let y = (0.5 - layer.anchorPoint.y) * view.bounds.height * (1 - factor)
+        return CATransform3DConcat(
+            CATransform3DMakeScale(factor, factor, 1), CATransform3DMakeTranslation(x, y, 0))
     }
 
     /// The menu grows out of the pointer.
     func animateIn() {
         guard !reducesMotion else { return }
-        let grow = CABasicAnimation(keyPath: "transform.scale")
-        grow.fromValue = 0.7
-        grow.toValue = 1
+        let grow = CABasicAnimation(keyPath: "transform")
+        grow.fromValue = scaled(stage, by: 0.7)
+        grow.toValue = CATransform3DIdentity
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
         fade.toValue = 1
@@ -149,41 +151,47 @@ final class RadialMenuView: NSView {
         group.animations = [grow, fade]
         group.duration = 0.14
         group.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        stage.add(group, forKey: "open")
+        stage.layer?.add(group, forKey: "open")
     }
 
     func highlight(_ index: Int?) {
         guard index != highlighted else { return }
         highlighted = index
-        CATransaction.begin()
-        CATransaction.setAnimationDuration(reducesMotion ? 0 : 0.12)
-        for (position, bubble) in bubbles.enumerated() {
-            let isActive = position == index
-            bubble.transform =
-                isActive ? CATransform3DMakeScale(1.14, 1.14, 1) : CATransform3DIdentity
-            bubble.borderWidth = isActive ? 3 : 1
-            bubble.borderColor =
-                isActive
-                ? entries[position].tint.cgColor
-                : NSColor.white.withAlphaComponent(isDark ? 0.18 : 0.08).cgColor
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = reducesMotion ? 0 : 0.12
+            context.allowsImplicitAnimation = true
+            for (position, bubble) in bubbles.enumerated() {
+                let isActive = position == index
+                bubble.layer?.transform = scaled(bubble, by: isActive ? 1.14 : 1)
+                bubble.layer?.borderWidth = isActive ? 3 : 1
+                bubble.layer?.borderColor = isActive ? entries[position].tint.cgColor : rim
+            }
         }
-        CATransaction.commit()
+        captionBackground?.removeFromSuperview()
+        captionBackground = nil
+        guard let index else { return }
+        showCaption(entries[index].problem ?? entries[index].title, under: bubbles[index].frame)
+    }
 
-        guard let index else {
-            captionBackground.isHidden = true
-            return
-        }
-        caption.stringValue = entries[index].problem ?? entries[index].title
-        caption.sizeToFit()
-        let width = min(caption.frame.width + 18, 200)
-        let height = caption.frame.height + 8
-        caption.frame = NSRect(x: 9, y: 4, width: width - 18, height: caption.frame.height)
+    private func showCaption(_ text: String, under item: NSRect) {
+        caption.removeFromSuperview()
+        caption.stringValue = text
+        caption.font = .systemFont(ofSize: 12, weight: .medium)
+        caption.textColor = .labelColor
         caption.lineBreakMode = .byTruncatingTail
-        let center = bubbles[index].position
-        captionBackground.frame = NSRect(
-            x: min(max(center.x - width / 2, 0), bounds.width - width),
-            y: center.y - CGFloat(Self.itemSize / 2) - height - 7, width: width, height: height)
-        captionBackground.isHidden = false
+        caption.sizeToFit()
+        let width = min(caption.frame.width + 20, 200)
+        let height = caption.frame.height + 10
+        let content = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+        caption.frame = NSRect(x: 10, y: 5, width: width - 20, height: caption.frame.height)
+        content.addSubview(caption)
+        let background = disc(
+            NSRect(
+                x: min(max(item.midX - width / 2, 0), bounds.width - width),
+                y: item.minY - height - 8, width: width, height: height),
+            content: content)
+        addSubview(background)
+        captionBackground = background
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
