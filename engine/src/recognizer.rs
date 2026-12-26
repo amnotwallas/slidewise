@@ -552,17 +552,19 @@ impl Recognizer {
     }
 
     fn slide_starts(&self, zone: &Zone, fingers: &[Finger], dx: f32, dy: f32) -> bool {
-        let contested = self
-            .best(fingers, |other| {
-                other.gesture.moves() && other.gesture.is_vertical() != zone.gesture.is_vertical()
-            })
-            .is_some();
-        if contested {
-            dx.hypot(dy) >= CONTESTED_ACTIVATION_MM
-                && follows(zone.gesture, dx, dy, CONTESTED_DOMINANCE)
-        } else {
-            follows(zone.gesture, dx, dy, AXIS_DOMINANCE)
+        if !follows(zone.gesture, dx, dy, AXIS_DOMINANCE) {
+            return false;
         }
+        // The zones are only searched when the movement is not clear enough on its own.
+        let clear = dx.hypot(dy) >= CONTESTED_ACTIVATION_MM
+            && follows(zone.gesture, dx, dy, CONTESTED_DOMINANCE);
+        clear
+            || self
+                .best(fingers, |other| {
+                    other.gesture.moves()
+                        && other.gesture.is_vertical() != zone.gesture.is_vertical()
+                })
+                .is_none()
     }
 
     fn travelled_enough(&self, zone: &Zone, dx: f32, dy: f32) -> bool {
