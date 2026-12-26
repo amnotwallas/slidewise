@@ -1,63 +1,90 @@
 # What has been verified
 
-Checked on December 24, 2026 with a MacBook Air (M4) and macOS 27.0.1. Update this file when something changes.
+Checked on December 25, 2026 with a MacBook Air (M4) and macOS 27. Update this file when something changes.
 
-## Verified
+## Verified by automated tests
 
 | What | How |
 | --- | --- |
-| Gesture recognition, cancellation and conflicts | 46 Rust tests with synthetic sequences, including random ones |
-| Configuration, profiles, undo and the C interface | Swift tests |
+| Gesture recognition, directions, cancellation, conflicts and the room each gesture has | 57 Rust tests with synthetic sequences, including random ones |
+| Configuration, migration from version 1, profiles, undo, placing zones, selecting and cancelling in the radial menu, and the C interface | 76 Swift tests |
 | Holding and releasing the pointer, rewriting clicks | Swift tests that call the event handler directly, without a real tap |
-| Real contacts reach the packaged app | Log of the running app |
-| Volume and brightness change and return to the exact value | Direct calls on the Mac |
-| Drawing, selecting, moving, resizing, aligning and undoing in the editor, in whole millimeters | Mouse events sent to the view inside a test process |
+| All 244 strings are translated | `scripts/strings.py check` |
 | Appearance in light, dark, English and Spanish | Views rendered to images |
-| All 181 strings are translated | `scripts/strings.py check` |
+
+## Verified by hand
+
+With the signed app, the Accessibility permission and fingers on the built-in trackpad:
+
+- [x] A double tap plays or pauses once, and a swipe changes one track
+- [x] Both edge sliders change the volume and the brightness without moving the pointer
+- [x] Moving, tapping and scrolling in the center, and scrolling that starts in a zone, do nothing
+- [x] Notification Center and Mission Control work as before
+- [x] The radial menu opens with a gesture, stays whole in a corner of the screen, and closes with Escape or a click outside without running anything
+- [x] Copy and paste from the radial menu reach the application in use, which keeps its focus
+- [x] Next track and mute from the menu run once, and an application opens from it
+- [x] Pause and resume
+- [x] A profile with its own radial menu, and the Global one back after deleting it
+- [x] Revoking the permission dims what needs it, and granting it again works without restarting
+- [x] Settings and permission survive quitting and opening again, and a rebuild signed with the local certificate
+- [x] Gestures keep working after sleep
+- [x] Typing with the palms resting does not trigger actions
+- [x] Dragging from the tray and editing zones
 
 ## Not verified yet
 
-These need fingers on the trackpad, and most of them the Accessibility permission. Follow the log while testing:
+Follow the log while testing:
 
 ```sh
 log stream --level debug --predicate 'subsystem == "dev.slidewise.Slidewise"'
 ```
 
-- [x] Left edge changes the brightness and right edge the volume (without the permission)
-- [x] With the permission, the volume shows the notice of macOS
-- [ ] The brightness does too, and both move in fine steps without a repeated sound
-- [ ] The cursor stays still during a slide and moves normally right after it
+- [ ] The radial menu with a mouse button. No mouse has been tried
+- [ ] The radial menu with a keyboard shortcut
+- [ ] More than one display
+- [ ] The brightness notice of macOS, and fine steps without a repeated sound
 - [ ] Top edge switches tabs in Safari
 - [ ] Bottom zones, once enabled, produce left and right clicks, both pressing and with Tap to Click
-- [x] Double tap
-- [ ] Tap, long press and swipes
+- [ ] Tap, long press and swipes up and down
 - [ ] Slides with two fingers do not scroll the content
 - [ ] Haptic feedback is felt
-- [x] Next track, with Spotify
-- [ ] The other media keys, shortcuts and window placement
-- [x] The permission survives a rebuild signed with the local certificate
+- [ ] Previous track from the radial menu, shortcuts and window placement
 - [ ] Gestures keep working after the app restarts itself on closing the editor
-- [x] Dragging and typing positions in the editor, by hand, after the improvements
-- [ ] Two-finger scroll, zoom, Mission Control, spaces and Notification Center still work
+- [ ] Zoom and switching spaces still work
 - [ ] Normal use for a day without accidental gestures
-- [ ] Gestures keep working after sleep
-- [ ] Revoking the permission while the app runs leaves the pointer and keyboard working
 - [ ] The editor with VoiceOver
 
 ## Measurements
 
-Release build. CPU is the processor time of the process divided by the elapsed time, where 100 % is one core.
+Release builds. CPU is the processor time of the process divided by the elapsed time, where 100 % is one core.
+
+### 0.2.0 against 0.1.0
+
+Both measured on December 25, 2026, each in a separate copy with the same settings and gestures paused, so no touches are included:
+
+| | 0.1.0 | 0.2.0 |
+| --- | --- | --- |
+| In the background, 30 s | 0.003 %, 12.0 to 12.2 MB | 0.003 %, 12.2 to 12.3 MB |
+| In the background with the radial menu ready | No menu | 0.005 %, 19 MB |
+| Editor window on screen, median of 10 launches | 338 ms | 372 ms |
+| Memory with the editor open | 71 MB | 76 MB |
+| Engine, per frame | 20 ns | 22 ns |
+| App | 2.1 MB | 2.7 MB |
+| Download | 1.3 MB | 1.6 MB |
+
+The radial menu was timed in a test process: building it on every opening took about 35 ms, and 74 ms the first time; showing the one kept takes 4 to 9 ms. Its CPU while open and still went from 0.42 % to 0.005 %.
+
+### While in use, on 0.1.0
 
 | Situation | CPU | Memory footprint |
 | --- | --- | --- |
-| Editor open, not in use, 20 s | 0.05 % | 50 MB, on an earlier version |
 | In the background, 25 s | 0.12 % | 13 MB |
 | In the background, 20 s | 0.55 % | 13 MB |
 | Synthetic slides at 125 Hz, without performing actions, 25 s | 0.28 % | Not measured |
 
 The Mac was in use during the background measurements, so they include an unknown amount of real touches. The process had no open network connections.
 
-### Editor
+### Editor, on 0.1.0
 
 Before and after the improvements of December 24, 2026, in a separate copy of the app with simulated input every 8 ms. Two runs of 6 s each, except drawing, with one:
 
@@ -73,4 +100,4 @@ macOS does not take back the memory of a closed editor, so the app restarts once
 
 ### Frames
 
-Handling a frame took 35 µs on average. The slowest took 31 ms: in a separate process that had just started.
+Handling a frame in the app took 35 µs on average. The slowest took 31 ms, in a process that had just started.

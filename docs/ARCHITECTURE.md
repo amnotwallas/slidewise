@@ -8,13 +8,28 @@ event tap ◀─ pointer and buttons ──┘    └─ recognized gestures ─
 
 | Path | Contents |
 | --- | --- |
-| `engine/` | Gesture recognition, zone resolution and conflict checks in Rust, without dependencies |
+| `engine/` | Gesture recognition, zone resolution, conflict checks and the room each gesture has, in Rust without dependencies |
 | `Sources/CSlidewiseEngine` | The C interface between Swift and Rust |
 | `Sources/CMultitouch` | Data layouts of the private framework |
 | `Sources/SlidewiseCore` | Configuration, versioned JSON files and alignment |
 | `Sources/Slidewise` | The application: input, actions and editor |
 | `Resources/Icon` | Drawings of the app icon, packed by `scripts/make-icon.swift` |
 | `prototypes/contact-probe` | The program used to check the feasibility of contact capture |
+
+A zone holds one or more gestures. It says where the fingers start, so a movement can leave it, and only the edge of the trackpad limits it. The engine reports whether each gesture fits, and the editor uses that to warn and to draw its path.
+
+## Radial menu
+
+```
+gesture ─┐
+hot key ─┼─▶ RadialMenuController ─▶ RadialMenuPanel ─▶ ActionPerformer
+button ──┘
+```
+
+- The keyboard shortcut is a system hot key, so no other key is ever seen. The mouse button needs an event tap for that button, which only middle and side buttons can be.
+- The panel never takes the keyboard. While it is open, Escape is taken as a hot key and clicks elsewhere close it.
+- Its window is made ahead, when something can open it, and kept hidden until the items change. The pointer is followed by its events only while the menu is open.
+- Gestures are suspended while it is open.
 
 ## Safety
 
@@ -33,7 +48,7 @@ macOS has no public API for trackpad contacts outside of an application's own wi
 
 ## Configuration
 
-The configuration is stored in `~/Library/Application Support/Slidewise/configuration.json`. Coordinates go from 0 to 1 with the origin at the top left, so profiles do not depend on the size of the trackpad. A file that is damaged or comes from a newer version is kept as a backup and never overwritten silently.
+The configuration is stored in `~/Library/Application Support/Slidewise/configuration.json`, in version 2 of its format. A file from version 1 is migrated when it is read, after keeping a copy named `configuration.v1-backup.json`. Coordinates go from 0 to 1 with the origin at the top left, so profiles do not depend on the size of the trackpad. A file that is damaged or comes from a newer version is kept as a backup and never overwritten silently.
 
 Two click zones along the bottom edge are part of the default profile but turned off, because they change how native clicks behave.
 

@@ -79,9 +79,11 @@ struct GesturePath: View {
         func isBlocked(_ isForward: Bool) -> Bool {
             room.fit == .none || room.fit == (isForward ? .onlyBackward : .onlyForward)
         }
-        // The middle of the zone, or as far back as the movement needs.
+        // Beside the icons: the middle of the zone, or a little lower where
+        // its name is above them, or as far back as the movement needs.
+        let name = isVertical && zone.gestures.count > 1 ? 18 / size.height * total : 0
         func start(_ isForward: Bool) -> Double {
-            let middle = (near + far) / 2
+            let middle = min((near + far) / 2 + name, far)
             if isBlocked(isForward) { return isForward ? near : far }
             return isForward
                 ? max(near, min(middle, total - room.travel))
