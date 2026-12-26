@@ -51,6 +51,26 @@ import Testing
         #expect(model.radialItems.count == 4)
     }
 
+    @Test func droppingOntoAZoneAddsAGestureAndSelectsIt() throws {
+        let zone = try #require(model.selectedProfile?.zones.first)
+        let added = GestureBinding(gesture: .doubleTap, action: Action(.playPause))
+        step { model.place(.addGesture(added, to: zone.id)) }
+        #expect(model.selectedZoneID == zone.id)
+        #expect(model.editedGestureID == added.id)
+        model.undoManager.undo()
+        #expect(model.selectedProfile?.zones.first == zone)
+    }
+
+    @Test func droppingOntoTheRingReplacesOrInserts() {
+        let original = model.radialItems
+        step { model.place(Action(.windowMaximize), in: .replace(1)) }
+        #expect(model.radialItems[1].id == original[1].id)
+        #expect(model.radialItems[1].action == Action(.windowMaximize))
+        step { model.place(Action(.copy), in: .insert(2)) }
+        #expect(model.radialItems.count == original.count + 1)
+        #expect(model.selectedItemID == model.radialItems[2].id)
+    }
+
     @Test func itemsAreReorderedAndRestored() {
         let original = model.radialItems
         step { model.moveRadialItem(original[0].id, to: 2) }

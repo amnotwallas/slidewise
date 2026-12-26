@@ -28,6 +28,8 @@ final class AppModel {
         didSet { if selectedProfileID != oldValue { selectedZoneID = nil } }
     }
     var selectedZoneID: Zone.ID?
+    /// The gesture the inspector edits, when the selected zone has several.
+    var editedGestureID: GestureBinding.ID?
     var editorSection = EditorSection.trackpad {
         didSet { if editorSection != .trackpad { isTesting = false } }
     }
@@ -503,6 +505,35 @@ final class AppModel {
         guard (selectedProfile?.zones.count ?? 0) < Profile.maximumZones else { return }
         editProfile { $0.zones.append(zone) }
         selectedZoneID = zone.id
+    }
+
+    /// Puts what was dragged from the palette where it was dropped.
+    func place(_ placement: Placement) {
+        switch placement {
+        case .newZone(let zone): addZone(zone)
+        case .addGesture(let gesture, let zone):
+            addGesture(gesture, to: zone)
+            (selectedZoneID, editedGestureID) = (zone, gesture.id)
+        case .replaceAction(let gesture, let zone, let action):
+            updateGesture(gesture, in: zone) { $0.action = action }
+            (selectedZoneID, editedGestureID) = (zone, gesture)
+        case .full(let zone): selectedZoneID = zone
+        }
+    }
+
+    /// Replaces an item of the radial menu or makes room for a new one.
+    func place(_ action: Action, in placement: RadialPlacement) {
+        switch placement {
+        case .replace(let index):
+            guard radialItems.indices.contains(index) else { return }
+            let id = radialItems[index].id
+            updateRadialItem(id) { $0 = RadialItem(id: id, action: action) }
+            selectedItemID = id
+        case .insert(let index):
+            let item = RadialItem(action: action)
+            editRadialMenu { $0.insert(item, at: min(max(index, 0), $0.count)) }
+            if radialItems.contains(item) { selectedItemID = item.id }
+        }
     }
 
     func addMediaControls() {

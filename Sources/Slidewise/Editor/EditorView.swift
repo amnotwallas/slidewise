@@ -5,6 +5,7 @@ struct EditorView: View {
     @Bindable var model: AppModel
     @State private var showsInspector = true
     @State private var asksForPermission = false
+    @State private var palette = PaletteDrag()
 
     var body: some View {
         NavigationSplitView {
@@ -15,17 +16,34 @@ struct EditorView: View {
                 switch model.editorSection {
                 case .trackpad:
                     NoticeBar(model: model)
-                    VStack(spacing: 20) {
-                        TrackpadCanvas(model: model)
+                    VStack(spacing: 14) {
+                        TrackpadCanvas(model: model, palette: palette)
                             .frame(maxWidth: 1100, maxHeight: .infinity)
+                        if !model.isTesting {
+                            ActionPalette(
+                                items: PaletteItem.trackpad,
+                                hint:
+                                    "Drag an action onto the trackpad. Drop it on a zone to add a gesture.",
+                                drag: palette, choose: add, ring: model.radialItems,
+                                editRing: { model.editorSection = .radialMenu })
+                        }
                         CanvasBar(model: model)
                     }
                     .padding(EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 24))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .radialMenu:
-                    RadialEditorView(model: model)
+                    RadialEditorView(model: model, palette: palette)
+                    ActionPalette(
+                        items: PaletteItem.radialMenu,
+                        hint: "Drag an action onto the ring. Drop it on an item to replace it.",
+                        drag: palette, choose: addToRing
+                    )
+                    .disabled(model.usesGlobalRadialMenu)
+                    .opacity(model.usesGlobalRadialMenu ? 0.55 : 1)
+                    .padding([.horizontal, .bottom], 16)
                 }
             }
+            .overlay { PaletteDragIcon(drag: palette) }
             .navigationTitle(
                 model.profileList.first { $0.id == model.selectedProfileID }?.displayName ?? "")
             .inspector(isPresented: $showsInspector) {
@@ -54,13 +72,30 @@ struct EditorView: View {
     /// Starts with whole millimeters.
     private func add(_ zone: Zone) {
         var zone = zone
-        let size = model.trackpadSize
-        zone.frame = ZoneFrame(
-            x: (zone.frame.x * size.width).rounded() / size.width,
-            y: (zone.frame.y * size.height).rounded() / size.height,
-            width: (zone.frame.width * size.width).rounded() / size.width,
-            height: (zone.frame.height * size.height).rounded() / size.height)
+        zone.frame = zone.frame.roundedToMillimeters(on: model.trackpadSize)
         model.addZone(zone)
+    }
+
+    /// A click on the palette adds the zone in its usual place.
+    private func add(_ item: PaletteItem) {
+        guard item != .mediaControls else { return model.addMediaControls() }
+        guard let action = item.completedAction() else { return }
+        var zone: Zone =
+            action.isContinuous
+            ? .newVerticalSlider : action.isBidirectional ? .newHorizontalSlider : .newButton
+        zone.gestures[0].action = action
+        if action.isClick { zone.gestures[0].gesture = .click }
+        add(zone)
+    }
+
+    /// A click on the palette adds the item to the ring, or replaces the
+    /// selected one if the ring is full.
+    private func addToRing(_ item: PaletteItem) {
+        let items = model.radialItems
+        let isFull = items.count >= RadialLayout.itemRange.upperBound
+        let selected = items.firstIndex { $0.id == model.selectedItemID }
+        guard !isFull || selected != nil, let action = item.completedAction() else { return }
+        model.place(action, in: isFull ? .replace(selected!) : .insert(items.count))
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -98,6 +133,16 @@ struct EditorView: View {
             Button("Inspector", systemImage: "sidebar.trailing") { showsInspector.toggle() }
                 .help("Show or hide the inspector")
         }
+    }
+}
+
+extension ZoneFrame {
+    func roundedToMillimeters(on trackpad: TrackpadSize) -> ZoneFrame {
+        ZoneFrame(
+            x: (x * trackpad.width).rounded() / trackpad.width,
+            y: (y * trackpad.height).rounded() / trackpad.height,
+            width: (width * trackpad.width).rounded() / trackpad.width,
+            height: (height * trackpad.height).rounded() / trackpad.height)
     }
 }
 

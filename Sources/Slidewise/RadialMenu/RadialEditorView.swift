@@ -5,11 +5,11 @@ import SwiftUI
 /// The radial menu of the selected profile: how to open it and what it offers.
 struct RadialEditorView: View {
     let model: AppModel
+    var palette = PaletteDrag()
 
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                TriggerCard(model: model)
                 if model.selectedProfile?.isGlobal == false {
                     Toggle(
                         "Use the menu of the Global profile",
@@ -19,7 +19,8 @@ struct RadialEditorView: View {
                     )
                     .toggleStyle(.switch)
                 }
-                RingCard(model: model)
+                RingCard(model: model, palette: palette)
+                TriggerCard(model: model)
             }
             .frame(maxWidth: 560)
             .padding(20)
@@ -172,30 +173,16 @@ private struct MouseButtonRecorder: View {
 /// The ring as it will appear. Items are dragged around it to reorder them.
 private struct RingCard: View {
     let model: AppModel
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
-
-    private static let side = 300.0
-    private static let coordinates = "ring"
+    let palette: PaletteDrag
 
     var body: some View {
         let items = model.radialItems
         let isInherited = model.usesGlobalRadialMenu
         Card {
-            ZStack {
-                Circle()
-                    .fill(Color(white: 0.55))
-                    .frame(width: 11, height: 11)
-                    .accessibilityHidden(true)
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    bubble(item, at: index, of: items.count)
-                }
-            }
-            .frame(width: Self.side, height: Self.side)
-            .coordinateSpace(name: Self.coordinates)
-            .frame(maxWidth: .infinity)
-            .disabled(isInherited)
-            .opacity(isInherited ? 0.55 : 1)
-            .animation(reducesMotion ? nil : .snappy(duration: 0.25), value: items.map(\.id))
+            Ring(model: model, palette: palette)
+                .frame(maxWidth: .infinity)
+                .disabled(isInherited)
+                .opacity(isInherited ? 0.55 : 1)
 
             HStack {
                 Label("Drag to reorder", systemImage: "circle.grid.cross")
@@ -214,10 +201,79 @@ private struct RingCard: View {
         }
     }
 
-    private func bubble(_ item: RadialItem, at index: Int, of count: Int) -> some View {
-        let offset = RadialLayout.position(of: index, count: count, radius: 104)
-        let isSelected = model.selectedItemID == item.id
+}
+
+/// The buttons of the ring. While an action is dragged over it, it shows the
+/// ring as it would be left.
+private struct Ring: View {
+    let model: AppModel
+    let palette: PaletteDrag
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+
+    private static let side = 300.0
+    private static let radius = 104.0
+    private static let coordinates = "ring"
+    /// Identifies the button that is only shown while dragging.
+    private static let ghost = UUID()
+
+    var body: some View {
+        GeometryReader { geometry in
+            let frame = geometry.frame(in: .global)
+            let (items, target) = preview(in: frame)
+            ZStack {
+                Circle()
+                    .fill(Color(white: 0.55))
+                    .frame(width: 11, height: 11)
+                    .accessibilityHidden(true)
+                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                    bubble(item, at: index, of: items.count, isTarget: item.id == target)
+                }
+            }
+            .frame(width: Self.side, height: Self.side)
+            .coordinateSpace(name: Self.coordinates)
+            .animation(reducesMotion ? nil : .snappy(duration: 0.25), value: items.map(\.id))
+            .onChange(of: palette.releases) { drop(in: frame) }
+        }
+        .frame(width: Self.side, height: Self.side)
+    }
+
+    private func placement(at location: CGPoint, in frame: CGRect) -> RadialPlacement? {
+        guard !model.usesGlobalRadialMenu else { return nil }
+        return RadialPlacement.drop(
+            x: location.x - frame.midX, y: frame.midY - location.y,
+            count: model.radialItems.count, radius: Self.radius, itemRadius: 32)
+    }
+
+    /// The items to show, and the one that is about to change.
+    private func preview(in frame: CGRect) -> ([RadialItem], RadialItem.ID?) {
+        var items = model.radialItems
+        guard case .action(let kind) = palette.item,
+            let placement = placement(at: palette.location, in: frame)
+        else { return (items, nil) }
+        switch placement {
+        case .replace(let index):
+            items[index] = RadialItem(id: items[index].id, action: Action(kind))
+            return (items, items[index].id)
+        case .insert(let index):
+            items.insert(RadialItem(id: Self.ghost, action: Action(kind)), at: index)
+            return (items, Self.ghost)
+        }
+    }
+
+    private func drop(in frame: CGRect) {
+        guard let released = palette.released,
+            let placement = placement(at: released.location, in: frame)
+        else { return }
+        released.item.whenDropped { model.place($0, in: placement) }
+    }
+
+    private func bubble(
+        _ item: RadialItem, at index: Int, of count: Int, isTarget: Bool
+    ) -> some View {
+        let offset = RadialLayout.position(of: index, count: count, radius: Self.radius)
+        let isSelected = palette.item == nil ? model.selectedItemID == item.id : isTarget
         return RadialBubble(item: item, isSelected: isSelected)
+            .opacity(item.id == Self.ghost ? 0.7 : 1)
             .offset(x: offset.x, y: -offset.y)
             .onTapGesture { model.selectedItemID = item.id }
             .gesture(

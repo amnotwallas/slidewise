@@ -4,6 +4,7 @@ import SwiftUI
 /// A proportional drawing of the trackpad where zones are arranged.
 struct TrackpadCanvas: View {
     let model: AppModel
+    var palette: PaletteDrag?
     @State private var feedback = DragFeedback()
     /// The frame a drag started from.
     @State private var dragOrigin: ZoneFrame?
@@ -48,7 +49,11 @@ struct TrackpadCanvas: View {
                             trackpad: model.trackpadSize, size: size)
                     }
                 }
-                if model.isTesting { Fingers(model: model, size: size) }
+                if model.isTesting {
+                    Fingers(model: model, size: size)
+                } else if let palette {
+                    CanvasDropTarget(model: model, drag: palette, align: aligned)
+                }
             }
             .coordinateSpace(name: Self.coordinates)
             .onContinuousHover(coordinateSpace: .named(Self.coordinates)) { phase in
@@ -127,6 +132,7 @@ struct TrackpadCanvas: View {
         let isActive = model.activeZoneID == zone.id
         return ZoneShape(
             zone: zone,
+            ring: model.radialItems,
             isSelected: model.selectedZoneID == zone.id && !model.isTesting,
             isActive: isActive,
             isDragged: dragOrigin != nil && model.selectedZoneID == zone.id,
@@ -220,6 +226,18 @@ struct TrackpadCanvas: View {
                 model.updateZone(zone.id, key: "resize") { $0.frame = result }
             }
             .onEnded { _ in endDrag() }
+    }
+
+    /// Where a zone dropped from the palette ends up.
+    private func aligned(_ frame: ZoneFrame, in size: CGSize) -> ZoneFrame {
+        let tolerance = tolerance(in: size)
+        var (result, _) = Snapping.move(
+            frame, others: (model.selectedProfile?.zones ?? []).map(\.frame),
+            tolerance: tolerance ?? (-1, -1), grid: tolerance == nil ? nil : grid)
+        if tolerance == nil || grid == nil {
+            result = result.roundedToMillimeters(on: model.trackpadSize)
+        }
+        return result
     }
 
     private func endDrag() {
@@ -416,6 +434,8 @@ private struct ResizeHandle {
 
 private struct ZoneShape: View {
     let zone: Zone
+    /// Shown in a zone that opens the radial menu.
+    let ring: [RadialItem]
     let isSelected: Bool
     let isActive: Bool
     let isDragged: Bool
@@ -487,10 +507,34 @@ private struct ZoneShape: View {
 
     private var content: some View {
         Group {
-            if zone.gestures.count > 1 { gestureList } else { singleGesture }
+            if zone.gestures.count > 1 {
+                gestureList
+            } else if main.mainAction.kind == .radialMenu {
+                radialContent
+            } else {
+                singleGesture
+            }
         }
         .font(.callout)
         .opacity(zone.isEnabled ? 1 : 0.6)
+    }
+
+    /// The radial menu is told apart from single actions by its ring.
+    private var radialContent: some View {
+        ViewThatFits {
+            HStack(spacing: 8) {
+                MiniRing(items: ring, size: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(zone.displayName).fontWeight(.medium)
+                    Image(systemName: main.gesture.symbol).foregroundStyle(.secondary)
+                }
+            }
+            .fixedSize()
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            MiniRing(items: ring, size: 34).padding(3)
+            MiniRing(items: ring, size: 22)
+        }
     }
 
     /// Every gesture beside what it does, as far as there is room.

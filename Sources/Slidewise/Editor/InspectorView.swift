@@ -56,11 +56,10 @@ private struct ZoneInspector: View {
     let model: AppModel
     /// Its frame is empty. `LengthField` reads the real one.
     let zone: Zone
-    @State private var chosenGesture: GestureBinding.ID?
 
     /// The gesture being edited. Undo can remove the one that was chosen.
     private var binding: GestureBinding {
-        zone.gestures.first { $0.id == chosenGesture } ?? zone.gestures[0]
+        zone.gestures.first { $0.id == model.editedGestureID } ?? zone.gestures[0]
     }
 
     private func bind<Value>(
@@ -145,6 +144,14 @@ private struct ZoneInspector: View {
             gestureList
             gestureSection
             actionSection
+            if binding.mainAction.kind == .radialMenu {
+                Section("Radial Menu") {
+                    HStack(spacing: 12) {
+                        MiniRing(items: model.radialItems, size: 56)
+                        Button("Edit Radial Menu") { model.editorSection = .radialMenu }
+                    }
+                }
+            }
             Section {
                 HStack {
                     Button("Duplicate") { model.duplicateZone(zone.id) }
@@ -161,7 +168,7 @@ private struct ZoneInspector: View {
             if zone.gestures.count > 1 {
                 ForEach(zone.gestures) { item in
                     Button {
-                        chosenGesture = item.id
+                        model.editedGestureID = item.id
                     } label: {
                         HStack(spacing: 8) {
                             Image(systemName: item.gesture.symbol)
@@ -223,7 +230,7 @@ private struct ZoneInspector: View {
             gesture: gesture, fingers: binding.fingers, modifiers: binding.modifiers,
             action: Action(kind))
         model.addGesture(added, to: zone.id)
-        chosenGesture = added.id
+        model.editedGestureID = added.id
     }
 
     private var gestureSection: some View {

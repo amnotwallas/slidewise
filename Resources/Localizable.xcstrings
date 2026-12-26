@@ -471,6 +471,16 @@
         }
       }
     },
+    "Customize" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizar"
+          }
+        }
+      }
+    },
     "Cut" : {
       "localizations" : {
         "es" : {
@@ -541,6 +551,26 @@
         }
       }
     },
+    "Drag an action onto the ring. Drop it on an item to replace it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra una acción al anillo. Suéltala sobre un acceso para reemplazarlo."
+          }
+        }
+      }
+    },
+    "Drag an action onto the trackpad. Drop it on a zone to add a gesture." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra una acción al trackpad. Suéltala sobre una zona para añadirle un gesto."
+          }
+        }
+      }
+    },
     "Drag to reorder" : {
       "localizations" : {
         "es" : {
@@ -577,6 +607,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar gestos…"
+          }
+        }
+      }
+    },
+    "Edit Radial Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar menú radial"
           }
         }
       }
