@@ -43,7 +43,7 @@ Slide along an edge to change the volume or the brightness, double-tap a corner 
 
 A ring of 4 to 8 shortcuts that opens around the pointer. Choose one by pointing and clicking; Escape or a click outside closes it. The application you were using keeps the keyboard, so copy and paste reach it.
 
-Open it with a gesture on the trackpad, a keyboard shortcut of your choice or a middle or side button of a mouse, which also works without a trackpad. Each application can have its own ring.
+Open it with a gesture on the trackpad or a keyboard shortcut of your choice. Each application can have its own ring.
 
 ## Gestures that fit
 
@@ -210,7 +210,7 @@ In the editor, drag a component or an action from the tray onto the trackpad, or
 <details>
 <summary>Why does it ask for the Accessibility permission?</summary>
 
-Volume, brightness, opening applications and the radial menu work without it. It is needed to press media keys and shortcuts, copy and paste, click, arrange windows, use a mouse button for the menu, hold the pointer still during a slide, and let macOS show its own volume and brightness notice.
+Volume, brightness, opening applications and the radial menu work without it. It is needed to press media keys and shortcuts, copy and paste, click, arrange windows, hold the pointer still during a slide, and let macOS show its own volume and brightness notice.
 
 macOS treats each unsigned build as a different application and forgets the permission. To keep it across builds, create a local certificate once. It is stored in your login keychain:
 
@@ -232,7 +232,7 @@ scripts/extract-strings.sh | scripts/strings.py check
 </details>
 
 > [!NOTE]
-> Slidewise is in early development and has only been tested on a MacBook Air (M4) with macOS 27. No mouse has been tried with it. [What has been verified](docs/TESTING.md) lists what works and what is still unchecked. Because it relies on private macOS frameworks, a system update can break it and it cannot be distributed on the Mac App Store.
+> Slidewise is in early development and has only been tested on a MacBook Air (M4) with macOS 27. [What has been verified](docs/TESTING.md) lists what works and what is still unchecked. Because it relies on private macOS frameworks, a system update can break it and it cannot be distributed on the Mac App Store.
 
 ## Credits
 
