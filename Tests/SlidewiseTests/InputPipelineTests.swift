@@ -20,6 +20,7 @@ import Testing
 
     init() {
         pipeline = InputPipeline(modifiers: { [] }) { [recorder] in recorder.add($0) }
+        pipeline.setTrackpads([Trackpad(id: 1, size: .fallback)])
         var zones = Configuration.standard.profiles[0].zones
         for index in zones.indices { zones[index].isEnabled = true }
         zones.append(
@@ -29,18 +30,33 @@ import Testing
         pipeline.setZones(zones, ignoresTouchesWhileTyping: false)
     }
 
-    private func touch(_ x: Double, _ y: Double) {
+    private func touch(_ x: Double, _ y: Double, on trackpad: Trackpad.ID = 1) {
         usleep(4000)
-        pipeline.receive([TouchContact(id: 1, x: x, y: y, sizeInMillimeters: 8)])
+        pipeline.receive([TouchContact(id: 1, x: x, y: y, sizeInMillimeters: 8)], from: trackpad)
     }
 
-    private func lift() {
+    private func lift(on trackpad: Trackpad.ID = 1) {
         usleep(4000)
-        pipeline.receive([])
+        pipeline.receive([], from: trackpad)
     }
 
-    private func slideOnLeftEdge() {
-        for step in 0...20 { touch(0.03, 0.8 - Double(step) * 0.02) }
+    private func slideOnLeftEdge(on trackpad: Trackpad.ID = 1) {
+        for step in 0...20 { touch(0.03, 0.8 - Double(step) * 0.02, on: trackpad) }
+    }
+
+    private func connectBothTrackpads() {
+        pipeline.setTrackpads([
+            Trackpad(id: 1, size: .fallback),
+            Trackpad(id: 2, size: TrackpadSize(width: 156, height: 110.4)),
+        ])
+    }
+
+    private var slidesBegan: Int {
+        recorder.events.count { if case .slideBegan = $0 { true } else { false } }
+    }
+
+    private var slidesEnded: Int {
+        recorder.events.count { if case .slideEnded = $0 { true } else { false } }
     }
 
     private func mouse(_ type: CGEventType, _ button: CGMouseButton = .left) throws -> CGEvent {
@@ -192,5 +208,124 @@ import Testing
             usleep(60_000)
         }
         #expect(recorder.events.count == 1)
+    }
+
+    // MARK: Two trackpads
+
+    /// Both use the same contact number. Merged, the finger would jump between
+    /// the trackpads and nothing would be recognized.
+    @Test func contactsFromTwoTrackpadsStaySeparate() throws {
+        connectBothTrackpads()
+        for step in 0...20 {
+            touch(0.5, 0.5, on: 1)
+            touch(0.03, 0.8 - Double(step) * 0.02, on: 2)
+        }
+        #expect(slidesBegan == 1)
+        #expect(slidesEnded == 0)
+        #expect(try deliver(.mouseMoved) == nil)
+        // The finger resting on the other one does not end the slide.
+        lift(on: 1)
+        #expect(slidesEnded == 0)
+        lift(on: 2)
+        #expect(slidesEnded == 1)
+        #expect(try deliver(.mouseMoved) == .mouseMoved)
+    }
+
+    @Test func bothTrackpadsCanSlideAtOnce() {
+        connectBothTrackpads()
+        for step in 0...20 {
+            touch(0.03, 0.8 - Double(step) * 0.02, on: 1)
+            touch(0.03, 0.8 - Double(step) * 0.02, on: 2)
+        }
+        lift(on: 1)
+        lift(on: 2)
+        #expect(slidesBegan == 2)
+        #expect(slidesEnded == 2)
+    }
+
+    /// 2.6 % of the width is 3.2 mm on the built-in trackpad, too far for a
+    /// tap, and the same share of a narrower one is within it.
+    @Test func movementIsMeasuredOnTheTrackpadItHappensOn() {
+        pipeline.setTrackpads([
+            Trackpad(id: 1, size: .fallback),
+            Trackpad(id: 2, size: TrackpadSize(width: 50, height: 40)),
+        ])
+        pipeline.setZones(
+            [
+                Zone(
+                    frame: ZoneFrame(x: 0.4, y: 0.4, width: 0.2, height: 0.2), gesture: .tap,
+                    action: Action(.nextTrack))
+            ], ignoresTouchesWhileTyping: false)
+        for trackpad: Trackpad.ID in [1, 2] {
+            touch(0.5, 0.5, on: trackpad)
+            touch(0.526, 0.5, on: trackpad)
+            lift(on: trackpad)
+            #expect(recorder.events.count == (trackpad == 1 ? 0 : 1))
+        }
+    }
+
+    /// Losing a trackpad halfway must not leave the pointer held.
+    @Test func disconnectingATrackpadEndsOnlyItsGesture() throws {
+        connectBothTrackpads()
+        slideOnLeftEdge(on: 2)
+        #expect(try deliver(.mouseMoved) == nil)
+        pipeline.setTrackpads([Trackpad(id: 1, size: .fallback)])
+        #expect(slidesEnded == 1)
+        #expect(try deliver(.mouseMoved) == .mouseMoved)
+        // A last frame may still arrive from it.
+        slideOnLeftEdge(on: 2)
+        #expect(slidesBegan == 1)
+    }
+
+    @Test func connectingATrackpadKeepsTheGestureOnTheOther() throws {
+        slideOnLeftEdge()
+        connectBothTrackpads()
+        #expect(slidesEnded == 0)
+        #expect(try deliver(.mouseMoved) == nil)
+    }
+
+    /// The zones set before a trackpad connected apply to it as well.
+    @Test func aClickBelongsToTheLastTrackpadTouched() throws {
+        connectBothTrackpads()
+        touch(0.3, 0.3, on: 1)
+        touch(0.8, 0.95, on: 2)
+        touch(0.3, 0.3, on: 1)
+        #expect(try deliver(.leftMouseDown) == .rightMouseDown)
+        #expect(try deliver(.leftMouseUp) == .rightMouseUp)
+        lift(on: 2)
+        #expect(try deliver(.leftMouseDown) == .leftMouseDown)
+        #expect(try deliver(.leftMouseUp) == .leftMouseUp)
+    }
+
+    /// With Tap to Click the button arrives after the lift. The finger resting
+    /// in a click zone of the other trackpad must not take it.
+    @Test func aTapToClickBelongsToTheTrackpadJustLifted() throws {
+        connectBothTrackpads()
+        touch(0.8, 0.95, on: 1)
+        touch(0.3, 0.3, on: 2)
+        touch(0.8, 0.95, on: 1)
+        lift(on: 2)
+        #expect(try deliver(.leftMouseDown) == .leftMouseDown)
+        #expect(try deliver(.leftMouseUp) == .leftMouseUp)
+        usleep(400_000)
+        #expect(try deliver(.leftMouseDown) == .rightMouseDown)
+        #expect(try deliver(.leftMouseUp) == .rightMouseUp)
+    }
+
+    @Test func testModeShowsOneTrackpadAtATime() {
+        final class Shown: @unchecked Sendable {
+            let lock = NSLock()
+            var x: [Double] = []
+        }
+        let shown = Shown()
+        connectBothTrackpads()
+        pipeline.setObserver { snapshot in
+            shown.lock.withLock { shown.x += (snapshot.contacts ?? []).map(\.x) }
+        }
+        touch(0.3, 0.3, on: 1)
+        touch(0.7, 0.3, on: 2)
+        touch(0.3, 0.3, on: 1)
+        touch(0.7, 0.3, on: 2)
+        #expect(shown.lock.withLock { shown.x } == [0.3, 0.7, 0.7])
     }
 }

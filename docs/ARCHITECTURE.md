@@ -16,6 +16,8 @@ event tap ◀─ pointer and buttons ──┘    └─ recognized gestures ─
 | `Resources/Icon` | Drawings of the app icon, packed by `scripts/make-icon.swift` |
 | `prototypes/contact-probe` | The program used to check the feasibility of contact capture |
 
+Every connected trackpad is read, including those that connect later, and each has its own engine, with its size and the gesture in progress on it. A multitouch device that macOS treats as a mouse is left out.
+
 A zone holds one or more gestures. It says where the fingers start, so a movement can leave it, and only the edge of the trackpad limits it. The engine reports whether each gesture fits, and the editor uses that to warn and to draw its path.
 
 ## Radial menu
@@ -62,7 +64,8 @@ Add the translations to `Resources/Localizable.xcstrings`, with Xcode or a text 
 
 ## Known limitations
 
-- One trackpad at a time. The built-in one is preferred.
+- The zones apply to every trackpad, in proportion to its size. The editor draws the built-in one if there is one, and measures and warns for that size.
+- macOS does not say which trackpad was clicked. With fingers on two, a click belongs to the one touched last.
 - Gestures with three or four fingers cannot replace those of macOS; both respond. The editor warns about it.
 - With Tap to Click on, a tap in a double-tap zone still produces its first native click.
 - Volume and brightness of some external outputs and displays can only be changed in larger steps, or not at all.

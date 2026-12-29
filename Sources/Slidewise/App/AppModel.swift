@@ -122,7 +122,10 @@ final class AppModel {
         performer = ActionPerformer()
         pipeline = InputPipeline(perform: performer!.perform)
         source = MultitouchSource(
-            onFrame: { [pipeline] in pipeline!.receive($0) },
+            onFrame: { [pipeline] in pipeline!.receive($1, from: $0) },
+            onChange: { [weak self] trackpads in
+                MainActor.assumeIsolated { self?.trackpadsChanged(trackpads) }
+            },
             onIncompatible: { [weak self] in
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { self?.trackpadBecameIncompatible() }
@@ -288,20 +291,24 @@ final class AppModel {
 
     private func startTrackpad() {
         guard trackpadStatus != .running else { return }
-        if let size = source.start() {
-            trackpadSize = size
-            pipeline.setSize(size)
-            trackpadStatus = .running
-            log.notice("Trackpad ready: \(size.width) x \(size.height) mm")
-        } else {
+        trackpadsChanged(source.start())
+    }
+
+    private func trackpadsChanged(_ trackpads: [Trackpad]) {
+        pipeline.setTrackpads(trackpads)
+        guard let first = trackpads.first else {
             log.error("No compatible trackpad")
             trackpadStatus = .unavailable
+            return
         }
+        // Zones are relative, so the editor draws them on one for all.
+        if trackpadSize != first.size { trackpadSize = first.size }
+        trackpadStatus = .running
     }
 
     private func stopTrackpad() {
         source.stop()
-        pipeline.reset()
+        pipeline.setTrackpads([])
         trackpadStatus = .stopped
     }
 

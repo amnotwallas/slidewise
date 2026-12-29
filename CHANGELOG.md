@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Gestures work on every connected trackpad, such as a Magic Trackpad next to the built-in one, and on those that connect after Slidewise starts.
+
 ## 0.2.0 - December 25, 2026
 
 ### Added

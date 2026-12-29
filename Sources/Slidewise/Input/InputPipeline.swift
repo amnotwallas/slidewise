@@ -16,7 +16,8 @@ struct TouchSnapshot: Sendable {
 ///
 /// Contacts arrive on a framework thread and native events on the tap's thread;
 /// `lock` serializes both. Actions are always performed elsewhere, so neither
-/// thread ever waits for one.
+/// thread ever waits for one. Each trackpad has its own engine, so touches on
+/// two of them never become one gesture.
 final class InputPipeline: @unchecked Sendable {
     /// Performs an action outside the input threads.
     typealias Performer = @Sendable (GestureEvent) -> Void
@@ -26,9 +27,28 @@ final class InputPipeline: @unchecked Sendable {
         case replace(CGMouseButton)
     }
 
+    /// A trackpad and the gesture in progress on it.
+    private struct Surface {
+        let size: TrackpadSize
+        var engine: GestureEngine
+        /// The last answer of the engine.
+        var output: EngineOutput?
+        var isTouching = false
+        /// When the first finger landed, for the current touch or the last one.
+        var touchBegan: TimeInterval = 0
+        var lastFrame: TimeInterval = 0
+        /// When the last finger lifted.
+        var lifted: TimeInterval = 0
+
+        var isArmed: Bool { output?.isArmed ?? false }
+        var isCapturing: Bool { output?.isCapturing ?? false }
+    }
+
     /// Without contact frames for this long, the pointer is always released.
     private static let captureTimeout: TimeInterval = 0.3
     private static let typingGuard: TimeInterval = 0.25
+    /// How long after a lift Tap to Click may report it, as in the engine.
+    private static let clickAfterLift: TimeInterval = 0.35
     /// Inertial scrolling may continue after a captured two-finger slide.
     private static let momentumTimeout: TimeInterval = 2
 
@@ -38,16 +58,12 @@ final class InputPipeline: @unchecked Sendable {
     private let timers = DispatchQueue(label: "dev.slidewise.timers", qos: .userInteractive)
 
     // Protected by `lock`.
-    private var size = TrackpadSize.fallback
-    private var engine = GestureEngine(size: .fallback)
-    private var isArmed = false
+    private var surfaces: [Trackpad.ID: Surface] = [:]
     private var zones: [Zone] = []
     private var tap: EventTap?
     private var isTapEnabled = false
-    private var isTouching = false
     private var isCapturing = false
     private var anchor: CGPoint?
-    private var lastFrame: TimeInterval = 0
     private var overrides: [CGMouseButton: ButtonOverride] = [:]
     private var silencesMomentumUntil: TimeInterval = 0
     private var deadlineTimer: DispatchSourceTimer?
@@ -70,28 +86,37 @@ final class InputPipeline: @unchecked Sendable {
 
     // MARK: Setup
 
-    func setSize(_ newSize: TrackpadSize) {
-        lock.withLock {
-            size = newSize
-            engine = GestureEngine(size: size)
-            _ = engine.setZones(zones)
+    /// Ends the gestures on the trackpads that are gone and leaves the others.
+    func setTrackpads(_ trackpads: [Trackpad]) {
+        process {
+            var events: [GestureEvent] = []
+            for (id, surface) in surfaces
+            where !trackpads.contains(Trackpad(id: id, size: surface.size)) {
+                events += surface.engine.reset().events
+                surfaces[id] = nil
+            }
+            for trackpad in trackpads where surfaces[trackpad.id] == nil {
+                surfaces[trackpad.id] = Surface(
+                    size: trackpad.size, engine: makeEngine(size: trackpad.size))
+            }
+            return events
         }
     }
 
     func setZones(_ newZones: [Zone], ignoresTouchesWhileTyping: Bool) {
-        process { engine in
+        process {
             ignoresTyping = ignoresTouchesWhileTyping
-            guard newZones != zones else { return nil }
+            guard newZones != zones else { return [] }
             zones = newZones
-            return engine.setZones(newZones)
+            return updateAll { $0.setZones(newZones) }
         }
     }
 
     /// In test mode gestures are reported to the observer and nothing is performed.
     func setObserver(_ newObserver: (@Sendable (TouchSnapshot) -> Void)?) {
-        process { engine in
+        process {
             observer = newObserver
-            return engine.reset()
+            return updateAll { $0.reset() }
         }
     }
 
@@ -108,53 +133,97 @@ final class InputPipeline: @unchecked Sendable {
     }
 
     /// Drops any gesture in progress and releases the pointer.
-    func reset() { process { $0.reset() } }
+    func reset() { process { updateAll { $0.reset() } } }
 
     // MARK: Contacts
 
-    func receive(_ contacts: [TouchContact]) {
+    func receive(_ contacts: [TouchContact], from id: Trackpad.ID) {
         let now = Self.now
-        process(contacts: contacts) { engine in
-            lastFrame = now
-            let begins = !isTouching && !contacts.isEmpty
-            isTouching = !contacts.isEmpty
-            if begins { silencesMomentumUntil = 0 }
+        process(contacts: contacts, from: id) {
+            // A last frame may arrive from a trackpad that is gone.
+            guard var surface = surfaces[id] else { return [] }
+            surface.lastFrame = now
+            let begins = !surface.isTouching && !contacts.isEmpty
+            if surface.isTouching, contacts.isEmpty { surface.lifted = now }
+            surface.isTouching = !contacts.isEmpty
+            if begins {
+                surface.touchBegan = now
+                silencesMomentumUntil = 0
+            }
+            surfaces[id] = surface
             let isTyping =
                 begins && ignoresTyping
                 && CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown)
                     < Self.typingGuard
-            return engine.frame(
-                time: now, contacts: contacts, modifiers: modifiers(),
-                isSuppressed: isTyping || isSuspended)
+            return update(id) {
+                $0.frame(
+                    time: now, contacts: contacts, modifiers: modifiers(),
+                    isSuppressed: isTyping || isSuspended)
+            }
         }
     }
 
+    /// Runs `body` with the lock held and delivers the events it returns.
     private func process(
-        contacts: [TouchContact]? = nil, _ body: (GestureEngine) -> EngineOutput?
+        contacts: [TouchContact]? = nil, from id: Trackpad.ID? = nil, _ body: () -> [GestureEvent]
     ) {
-        let (events, observer) = lock.withLock {
-            () -> ([GestureEvent], (@Sendable (TouchSnapshot) -> Void)?) in
-            guard let output = body(engine) else { return ([], self.observer) }
-            apply(output)
-            return (output.events, self.observer)
+        let (events, observer, isShown) = lock.withLock {
+            () -> ([GestureEvent], (@Sendable (TouchSnapshot) -> Void)?, Bool) in
+            let events = body()
+            refresh()
+            // The editor draws one trackpad, so it shows one at a time.
+            let isShown =
+                self.observer != nil && contacts != nil && [nil, id].contains(currentSurface)
+            return (events, self.observer, isShown)
         }
         if let observer {
-            if contacts != nil || !events.isEmpty {
-                observer(TouchSnapshot(contacts: contacts, events: events))
+            if isShown || !events.isEmpty {
+                observer(TouchSnapshot(contacts: isShown ? contacts : nil, events: events))
             }
         } else {
             events.forEach(perform)
         }
     }
 
+    /// The trackpad touched last, of those with a touch or a recent lift, whose
+    /// click may still arrive. Call with the lock held.
+    private var currentSurface: Trackpad.ID? {
+        let now = Self.now
+        return surfaces.filter {
+            $0.value.isTouching || now - $0.value.lifted <= Self.clickAfterLift
+        }
+            .max { $0.value.touchBegan < $1.value.touchBegan }?.key
+    }
+
     /// Call with the lock held.
-    private func apply(_ output: EngineOutput) {
+    private func makeEngine(size: TrackpadSize) -> GestureEngine {
+        let engine = GestureEngine(size: size)
+        _ = engine.setZones(zones)
+        return engine
+    }
+
+    /// Call with the lock held.
+    private func update(
+        _ id: Trackpad.ID, _ body: (GestureEngine) -> EngineOutput
+    ) -> [GestureEvent] {
+        guard let surface = surfaces[id] else { return [] }
+        let output = body(surface.engine)
+        surfaces[id]?.output = output
         if output.hasFailed {
             log.fault("Gesture engine failed; recreating it")
-            engine = GestureEngine(size: size)
-            _ = engine.setZones(zones)
+            surfaces[id]?.engine = makeEngine(size: surface.size)
         }
-        let captures = output.isCapturing && observer == nil
+        return output.events
+    }
+
+    /// Call with the lock held.
+    private func updateAll(_ body: (GestureEngine) -> EngineOutput) -> [GestureEvent] {
+        surfaces.keys.flatMap { update($0, body) }
+    }
+
+    /// Applies what the engines ask for together. Call with the lock held.
+    private func refresh() {
+        let captures = observer == nil && surfaces.values.contains(where: \.isCapturing)
         if captures, !isCapturing {
             anchor = CGEvent(source: nil)?.location
         } else if !captures, isCapturing {
@@ -164,15 +233,25 @@ final class InputPipeline: @unchecked Sendable {
         }
         isCapturing = captures
 
-        isArmed = output.isArmed
         updateTap()
-        schedule(output.deadline)
+        schedule(surfaces.values.compactMap(\.output?.deadline).min())
+    }
+
+    /// A slide owns the pointer and its frames keep arriving.
+    /// Call with the lock held.
+    private func holdsPointer(at now: TimeInterval) -> Bool {
+        isCapturing
+            && surfaces.values.contains {
+                $0.isCapturing && now - $0.lastFrame < Self.captureTimeout
+            }
     }
 
     /// Listens only while a touch, a held button or inertia may need it.
     /// Call with the lock held.
     private func updateTap() {
-        let enabled = isArmed || !overrides.isEmpty || Self.now < silencesMomentumUntil
+        let enabled =
+            surfaces.values.contains(where: \.isArmed) || !overrides.isEmpty
+            || Self.now < silencesMomentumUntil
         guard enabled != isTapEnabled, let tap else { return }
         isTapEnabled = enabled
         tap.setEnabled(enabled)
@@ -188,9 +267,10 @@ final class InputPipeline: @unchecked Sendable {
         let timer = DispatchSource.makeTimerSource(queue: timers)
         timer.schedule(deadline: .now() + max(deadline - Self.now, 0) + 0.001)
         timer.setEventHandler { [weak self] in
-            self?.process { engine in
-                self?.scheduledDeadline = nil
-                return engine.tick(time: Self.now)
+            guard let self else { return }
+            process {
+                scheduledDeadline = nil
+                return updateAll { $0.tick(time: Self.now) }
             }
         }
         deadlineTimer = timer
@@ -225,8 +305,7 @@ final class InputPipeline: @unchecked Sendable {
 
     private func handleMove(_ event: CGEvent) -> CGEvent? {
         let target = lock.withLock { () -> CGPoint? in
-            guard isCapturing, Self.now - lastFrame < Self.captureTimeout else { return nil }
-            return anchor
+            holdsPointer(at: Self.now) ? anchor : nil
         }
         guard let target else { return event }
         // Withholding the event is not guaranteed to hold the cursor itself.
@@ -237,7 +316,7 @@ final class InputPipeline: @unchecked Sendable {
     private func handleScroll(_ event: CGEvent) -> CGEvent? {
         let isSilenced = lock.withLock { () -> Bool in
             let now = Self.now
-            if isCapturing, now - lastFrame < Self.captureTimeout {
+            if holdsPointer(at: now) {
                 if silencesMomentumUntil == 0 { disarmAfterMomentum() }
                 silencesMomentumUntil = now + Self.momentumTimeout
                 return true
@@ -273,9 +352,18 @@ final class InputPipeline: @unchecked Sendable {
     private func handleDown(_ type: CGEventType, _ event: CGEvent) -> CGEvent? {
         let button: CGMouseButton = type == .leftMouseDown ? .left : .right
         var decision = ButtonDecision.pass
-        process { engine in
-            let (raw, output) = engine.buttonDown(
-                time: Self.now, modifiers: Modifiers(event.flags))
+        process {
+            // The event does not say which trackpad was pressed.
+            var raw = ButtonDecision.pass
+            let events =
+                currentSurface.map { id in
+                    update(id) { engine in
+                        let output: EngineOutput
+                        (raw, output) = engine.buttonDown(
+                            time: Self.now, modifiers: Modifiers(event.flags))
+                        return output
+                    }
+                } ?? []
             // A click on the open menu must reach it, whatever zone it is in.
             var result = raw
             if isSuspended, case .trigger = raw { result = .pass }
@@ -291,7 +379,7 @@ final class InputPipeline: @unchecked Sendable {
                     overrides[button] = .swallow
                 }
             }
-            return output
+            return events
         }
         if case .trigger(let trigger) = decision {
             log.debug("Click zone: \(trigger.binding.action.kind.rawValue, privacy: .public)")

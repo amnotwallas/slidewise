@@ -22,7 +22,9 @@ clang -O2 -Wall -framework CoreFoundation prototypes/contact-probe/probe.c -o pr
 
 The observed states of a touch were 1, 3, 4, 5, 6 and 7. The app treats 3 and 4 as touching. Positions have their origin at the bottom left.
 
-Only one finger was observed. Several fingers at once, other Macs, other versions of macOS and the Magic Trackpad have not been checked.
+Only one finger was observed. Several fingers at once, other Macs and other versions of macOS have not been checked.
+
+On December 28, 2026, with a Magic Trackpad connected by Bluetooth, the framework listed both trackpads and started both, the external one with 156 × 110.4 mm. It makes a new object for each device every time they are listed, so the app tells them apart by their IOKit service. Contacts from it have not been checked.
 
 ## Pointer and clicks: `CGEventTap` (public)
 
