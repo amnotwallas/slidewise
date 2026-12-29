@@ -36,7 +36,7 @@ enum SystemVolume {
         }
     }
 
-    private static var output: AudioObjectID? {
+    static var output: AudioObjectID? {
         let device = read(
             AudioObjectID(kAudioObjectSystemObject),
             address(kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal),
@@ -51,11 +51,20 @@ enum SystemVolume {
 
     /// Returns the new level, or `nil` if the output has no software volume.
     static func adjust(by delta: Float) -> Float? {
-        guard let output, let value = read(output, level, Float(0)) else { return nil }
+        guard let value = current else { return nil }
         let target = min(max(value + delta, 0), 1)
-        guard write(output, level, target) else { return nil }
-        if delta > 0, read(output, muted, UInt32(0)) == 1 { _ = write(output, muted, UInt32(0)) }
-        return target
+        return set(target) ? target : nil
+    }
+
+    /// Unless it is lowered, it also unmutes. Takes tens of milliseconds with some outputs.
+    static func set(_ target: Float) -> Bool {
+        guard let output, let value = read(output, level, Float(0)),
+            write(output, level, target)
+        else { return false }
+        if target >= value, read(output, muted, UInt32(0)) == 1 {
+            _ = write(output, muted, UInt32(0))
+        }
+        return true
     }
 
     /// Returns whether the output is now muted, or `nil` if it cannot be.
@@ -81,12 +90,17 @@ enum DisplayBrightness {
         return (unsafeBitCast(get, to: Get.self), unsafeBitCast(set, to: Set.self))
     }()
 
-    private static var builtInDisplay: CGDirectDisplayID? {
+    private static var displays: [CGDirectDisplayID] {
         var displays = [CGDirectDisplayID](repeating: 0, count: 16)
         var count: UInt32 = 0
-        guard CGGetOnlineDisplayList(16, &displays, &count) == .success else { return nil }
-        return displays.prefix(Int(count)).first { CGDisplayIsBuiltin($0) != 0 }
+        guard CGGetOnlineDisplayList(16, &displays, &count) == .success else { return [] }
+        return Array(displays.prefix(Int(count)))
     }
+
+    static var builtInDisplay: CGDirectDisplayID? { displays.first { CGDisplayIsBuiltin($0) != 0 } }
+
+    /// With several, macOS and other apps decide which one the keys change.
+    static var isOnlyDisplay: Bool { displays.count == 1 && builtInDisplay != nil }
 
     static var current: Float? {
         guard let functions, let display = builtInDisplay else { return nil }
@@ -96,8 +110,13 @@ enum DisplayBrightness {
 
     /// Returns the new level, or `nil` if it could not be changed.
     static func adjust(by delta: Float) -> Float? {
-        guard let functions, let display = builtInDisplay, let value = current else { return nil }
+        guard let value = current else { return nil }
         let target = min(max(value + delta, 0), 1)
-        return functions.set(display, target) == 0 ? target : nil
+        return set(target) ? target : nil
+    }
+
+    static func set(_ target: Float) -> Bool {
+        guard let functions, let display = builtInDisplay else { return false }
+        return functions.set(display, target) == 0
     }
 }

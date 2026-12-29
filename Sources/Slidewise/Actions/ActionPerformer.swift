@@ -15,6 +15,16 @@ final class ActionPerformer: @unchecked Sendable {
     // Only used on `queue`.
     private var stepsSinceFeedback = 0
     private var usesLevelKeys = false
+    private lazy var volumeSlider = makeSlider(
+        isVolume: true, source: { SystemVolume.output }, read: { SystemVolume.current },
+        write: SystemVolume.set)
+    // Setting the level and pressing its key must change the same display.
+    private lazy var brightnessSlider = makeSlider(
+        isVolume: false, source: { DisplayBrightness.builtInDisplay },
+        read: { [unowned self] in
+            usesLevelKeys && !DisplayBrightness.isOnlyDisplay ? nil : DisplayBrightness.current
+        },
+        write: DisplayBrightness.set)
     private var openRadialMenu: @Sendable () -> Void = {}
 
     /// The menu belongs to the interface, which opens it on the main thread.
@@ -59,8 +69,10 @@ final class ActionPerformer: @unchecked Sendable {
 
     private func slide(_ zone: GestureBinding, _ steps: Int) {
         if zone.action.isContinuous {
-            let delta = Float(steps) * Self.fineStep
-            let isAtLimit = adjust(zone.action.kind, by: delta)
+            let slider = zone.action.kind == .volume ? volumeSlider : brightnessSlider
+            slider.usesKeys = usesLevelKeys
+            let limit = Self.maximumFinePresses
+            let isAtLimit = slider.move(by: min(max(steps, -limit), limit))
             stepsSinceFeedback += abs(steps)
             if isAtLimit || stepsSinceFeedback >= 4 {
                 if zone.hapticFeedback, stepsSinceFeedback > 0 { tick(.levelChange) }
@@ -73,6 +85,23 @@ final class ActionPerformer: @unchecked Sendable {
         let action = isReversed ? zone.reverseAction : zone.action
         for _ in 0..<min(abs(steps), Self.maximumRepeats) { run(action, direction: direction) }
         if zone.hapticFeedback, action != .none { tick(.alignment) }
+    }
+
+    private func makeSlider(
+        isVolume: Bool, source: @escaping () -> UInt32?, read: @escaping () -> Float?,
+        write: @escaping (Float) -> Bool
+    ) -> LevelSlider {
+        LevelSlider(
+            control: .init(
+                source: source, read: read, write: write,
+                press: { isUp, isFine in
+                    EventPoster.press(Self.levelKey(isVolume: isVolume, isUp: isUp), isFine: isFine)
+                }),
+            schedule: { [queue] delay, work in
+                // It is created on this queue and never leaves it.
+                nonisolated(unsafe) let work = work
+                queue.asyncAfter(deadline: .now() + delay) { work() }
+            })
     }
 
     /// Returns whether the level reached one of its limits.

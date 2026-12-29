@@ -18,6 +18,8 @@ event tap ◀─ pointer and buttons ──┘    └─ recognized gestures ─
 
 A zone holds one or more gestures. It says where the fingers start, so a movement can leave it, and only the edge of the trackpad limits it. The engine reports whether each gesture fits, and the editor uses that to warn and to draw its path.
 
+Volume and brightness slides send about 20 changes a second, or 30 without keys, and always the last. macOS shows its notice only for keys and can take 40 ms for each, so a fast slide mostly sets the level directly, with a key now and then. With several displays, or a level that cannot be set, it uses keys only, larger ones when it falls behind.
+
 ## Radial menu
 
 ```

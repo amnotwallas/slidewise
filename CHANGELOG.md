@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Volume and brightness keep up with a fast slide. Every step pressed a key, and macOS went on applying them after the finger had stopped.
+
 ## 0.2.0 - December 25, 2026
 
 ### Added
